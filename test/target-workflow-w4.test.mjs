@@ -23,6 +23,23 @@ async function loadCore() {
 const agent = { kind: 'agent', id: 'cto', executionId: 'session', roles: ['cto-caio'] };
 const owner = { kind: 'human', id: 'owner', executionId: null, roles: ['human-owner'] };
 const graph = (id, version, source = pack) => source.graphs.find(graph => graph.id === id && graph.version === version);
+
+test('delivery milestones credit the published G3/G4 contracts and the reviewed integrated candidate', () => {
+  for (const [source, id, previous, current, milestone] of [
+    [creativePack, 'g3-visual-contract', '0.1.2', '0.1.3', 'publish-design'],
+    [pack, 'technical-design', '0.1.3', '0.1.5', 'publish-technical'],
+    [pack, 'technical-design', '0.1.4', '0.1.6', 'publish-technical'],
+    [pack, 'implementation', '0.1.9', '0.1.10', 'integrate-candidate']
+  ]) {
+    const base = graph(id, previous, source);
+    assert.deepEqual(base.nodes.filter(node => node.deliveryMilestone), []);
+    const next = graph(id, current, source);
+    assert.ok(next, `Missing ${id}@${current}`);
+    assert.deepEqual(next, { ...base, version: current, nodes: base.nodes.map(node =>
+      node.id === milestone ? { ...node, deliveryMilestone: true } : node) });
+    assert.deepEqual(next.nodes.filter(node => node.deliveryMilestone).map(node => node.id), [milestone]);
+  }
+});
 const assess = (paths, input = {}) => assessDeterministicRisk({
   changes: paths.map(path => ({ path, status: 'modified' })), dependencyChanges: [], ...input
 });
@@ -91,7 +108,7 @@ test('WP4.2 G-T1 verifies current CTO authorization against its original project
   const args = { packId: 'adlc', graphId: 'technical-design', actor: owner,
     input: { projectId: 'project', contract_pins: [{ contractId: 'C1', section: 'product', commit: 'a'.repeat(40) }],
       architecture_authorization: { ...authorization, runId: source.id, decisionId: 'decision' } } };
-  for (const graphVersion of ['0.1.2', '0.1.4']) {
+  for (const graphVersion of ['0.1.2', '0.1.4', '0.1.6']) {
     assert.equal((await api.startRun({ ...args, graphVersion })).graphVersion, graphVersion);
     await assert.rejects(api.startRun({ ...args, graphVersion, input: { ...args.input, projectId: 'other' } }), /same-project CTO/);
   }
@@ -274,7 +291,7 @@ async function readyG3(project, systemScope = 'out-of-system', options = {}) {
     state.audit.push({ kind: 'contract.merged', projectId: 'project', ...contract_pins[0], mergeCommitSha: contract_pins[0].commit });
     await engine.store.write(state, state.revision);
     run = await api.startRun({ ...start, input: { ...start.input, contract_pins } });
-    assert.equal(run.graph.version, '0.1.2');
+    assert.equal(run.graph.version, '0.1.3');
   } else {
     run = await api.startRun({ ...start, graphVersion: '0.1.1' });
   }
@@ -504,7 +521,7 @@ const graphDigest = graph => createHash('sha256').update(JSON.stringify(graph)).
 test('G3 0.1.2 requires contract pins and keeps the 0.1.1 graph immutable', () => {
   assert.equal(graphDigest(graph('g3-visual-contract', '0.1.1', creativePack)),
     '646f62dc32c8edf0ab9826f882fadd5d5e6049cf1f7843038307c1ba51bf1ab2');
-  assert.deepEqual(designPublication.versions, ['0.1.1', '0.1.2']);
+  assert.deepEqual(designPublication.versions, ['0.1.1', '0.1.2', '0.1.3']);
   const g3 = graph('g3-visual-contract', '0.1.2', creativePack);
   assert.deepEqual(g3.requiredRunInputs, ['contract_pins']);
   assert.ok(g3.nodes.filter(node => node.type === 'task').every(node => node.requiredInputs.includes('contract_pins')));
@@ -513,7 +530,7 @@ test('G3 0.1.2 requires contract pins and keeps the 0.1.1 graph immutable', () =
 });
 
 test('technical publication text is corrected in both new versions and legacy graphs are immutable', () => {
-  assert.deepEqual(mergeProducers.find(row => row.section === 'technical').versions, ['0.1.1', '0.1.2', '0.1.3', '0.1.4']);
+  assert.deepEqual(mergeProducers.find(row => row.section === 'technical').versions, ['0.1.1', '0.1.2', '0.1.3', '0.1.4', '0.1.5', '0.1.6']);
   const purpose = 'Open a separate technical contract PR citing contract_pins. Emit a technical_publication_request with section technical, runId, pullNumber, G4 decisionId, approved manifest { id, revisionId } and contract_pins. Core verifies the publication and reports its status. A human or GitHub auto-merge merges the PR.';
   for (const [before, after, digest] of [
     ['0.1.1', '0.1.3', 'ae06e337b65f72eb310b1eb639ae4d5684a0570a2a3b1af119b0508628e90e12'],
@@ -559,7 +576,7 @@ for (const route of ['owner', 'director', 'escalation']) {
   });
 }
 
-test('G3 0.1.2 validates publication pins against the run input', async () => {
+test('Default G3 validates publication pins and credits the accepted publication', async () => {
   const fixture = await readyG3({ automationMode: 'assisted' }, 'in-system', { useDefault: true });
   const { api, engine, runId, nodeId } = fixture;
   const { decision } = await api.decideNode({ runId, nodeId, actor: { ...agent, roles: ['design-director'] },
@@ -569,8 +586,13 @@ test('G3 0.1.2 validates publication pins against the run input', async () => {
   await assert.rejects(submit(), /contract_pins/);
   await assert.rejects(submit({ contract_pins: [{ ...contract_pins[0], commit: 'invalid' }] }), /contract_pins/);
   await assert.rejects(submit({ contract_pins: [{ ...contract_pins[0], commit: 'b'.repeat(40) }] }), /match the run input/);
+  assert.deepEqual((await engine.getDeliveryStatus(runId)).acceptedMilestones, []);
   await submit({ contract_pins });
-  assert.equal((await engine.getRun(runId)).nodeStates['publish-design'].status, 'completed');
+  const publication = (await engine.getRun(runId)).nodeStates['publish-design'];
+  assert.equal(publication.status, 'completed');
+  const [milestone] = (await engine.getDeliveryStatus(runId)).acceptedMilestones;
+  assert.equal(milestone.nodeId, 'publish-design');
+  assert.deepEqual(milestone.artifacts, publication.artifacts);
 });
 
 test('G3 publication refuses a changed manifest at the approved ID and version', async () => {

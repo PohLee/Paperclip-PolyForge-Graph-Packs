@@ -85,13 +85,14 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
   };
   const automatedMerge = run => run.graph.id === 'verification' && [automatedVerificationVersion, '0.1.10'].includes(run.graph.version);
   const architectureDesign = run => run.graph.id === 'technical-design' && architectureDesignVersions.includes(run.graph.version);
+  const leadImplementation = run => run.graph.id === 'implementation' && ['0.1.9', '0.1.10'].includes(run.graph.version);
   const improvement = run => run.graph.id === 'architecture-improvement' && run.graph.version === '0.1.0';
   const retrospective = run => run.graph.id === 'retro-correct' && run.graph.version === '0.1.0';
   const pinnedTechnicalRun = run => automatedMerge(run) || architectureDesign(run) ||
     technicalVersions[run.graph.id] === run.graph.version ||
-    (run.graph.id === 'implementation' && run.graph.version === '0.1.9') ||
+    leadImplementation(run) ||
     (run.graph.id === 'bug-fast-lane' && run.graph.version === '0.1.1') ||
-    (run.graph.id === 'technical-design' && run.graph.version === '0.1.1');
+    (run.graph.id === 'technical-design' && ['0.1.1', '0.1.5'].includes(run.graph.version));
   const technicalRun = run => pinnedTechnicalRun(run) || improvement(run) || retrospective(run);
   const projectConfig = async ({ input }) => {
     if (typeof input?.projectId !== 'string' || !input.projectId.trim()) {
@@ -232,7 +233,7 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
     if (!technicalRun(run)) return;
     const { contract_pins: pins, pr_head: pr, verification_scope: scope } = run.input;
     const read = (node, kind) => latestPayload(run, node, kind);
-    if (run.graph.id === 'implementation' && run.graph.version === '0.1.9') {
+    if (leadImplementation(run)) {
       if (payloads.spike_conclusion) {
         const spike = read('inspect-spike', 'spike_plan'), result = payloads.spike_conclusion;
         if (!spike?.required || !result.executionId || !result.assignee) throw new Error('Spike requires an independent execution against the PE plan');
@@ -334,7 +335,7 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
         .flatMap(group => ledger[group].map(row => row.ticketId));
       if (!plan || ticketIds.length !== plan.tickets.length || new Set(ticketIds).size !== ticketIds.length ||
         !plan.tickets.every(ticket => ticketIds.includes(ticket.id))) throw new Error('Ledger must cover every planned ticket exactly once');
-      if (run.graph.version === '0.1.9' && ledger.done.length) {
+      if (leadImplementation(run) && ledger.done.length) {
         await services.confirmDeveloperExecutions({ nodeId, actor, assignments: ledger.done.map(row => ({
           id: row.ticketId, executionId: row.executionId, assignee: plan.tickets.find(ticket => ticket.id === row.ticketId).assignee
         })) });

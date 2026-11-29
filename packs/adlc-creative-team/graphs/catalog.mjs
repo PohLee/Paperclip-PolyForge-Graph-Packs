@@ -53,7 +53,7 @@ const legacyVisual = {
 
 const pinnedVisual = {
   ...legacyVisual,
-  version: automatedVisualVersion,
+  version: '0.1.2',
   requiredRunInputs: ['contract_pins'],
   nodes: legacyVisual.nodes.map(node => node.type === 'task' ? {
     ...node,
@@ -65,7 +65,9 @@ const pinnedVisual = {
 };
 
 // Unversioned starts select the first matching graph.
-adlcHandoffGraphs.splice(1, 0, pinnedVisual);
+const publicationMilestone = { ...pinnedVisual, version: automatedVisualVersion,
+  nodes: pinnedVisual.nodes.map(node => node.id === designPublication.nodeId ? { ...node, deliveryMilestone: true } : node) };
+adlcHandoffGraphs.splice(1, 0, publicationMilestone, pinnedVisual);
 adlcHandoffGraphs.push(legacyVisual);
 
 export const graphs = [
