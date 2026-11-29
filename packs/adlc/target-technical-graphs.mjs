@@ -183,7 +183,7 @@ const improvement = {
   ]
 };
 
-export const architectureDesignVersion = '0.1.4';
+export const architectureDesignVersion = '0.1.6';
 const architectureDesign = {
   ...technicalDesign, version: '0.1.2', start: 'draft-technical-design',
   description: 'G-T1 technical design entered through CTO architecture improvement authorization.',
@@ -197,7 +197,7 @@ const architectureDesign = {
     !edge.from.startsWith('clarification'))
 };
 
-export const architectureDesignVersions = [architectureDesign.version, architectureDesignVersion];
+export const architectureDesignVersions = [architectureDesign.version, '0.1.4', architectureDesignVersion];
 
 const updateTechnicalPublication = (base, version) => ({
   ...base,
@@ -275,9 +275,19 @@ const provenBug = { ...bug, version: '0.1.1', nodes: bug.nodes.map(node => node.
     ' Record redCommit, testPaths and failing CI check name in red_test_commit.' }
   : node.id === 'fix-defect' ? { ...node, requiredInputs: [...node.requiredInputs, 'red_test_commit'] } : node) };
 
+const productPublication = updateTechnicalPublication(technicalDesign, '0.1.3');
+const architecturePublication = updateTechnicalPublication(architectureDesign, '0.1.4');
+function withDeliveryMilestone(graph, version, nodeId) {
+  return { ...graph, version, nodes: graph.nodes.map(node =>
+    node.id === nodeId ? { ...node, deliveryMilestone: true } : node) };
+}
+
 export const targetTechnicalGraphs = [technicalDesign, build, verify, observe, bug, automatedVerify,
   improvement, architectureDesign, retrospective,
-  updateTechnicalPublication(technicalDesign, '0.1.3'), updateTechnicalPublication(architectureDesign, architectureDesignVersion), leadBuild, independentVerify, provenBug];
+  productPublication, architecturePublication, leadBuild, independentVerify, provenBug,
+  withDeliveryMilestone(productPublication, '0.1.5', 'publish-technical'),
+  withDeliveryMilestone(architecturePublication, architectureDesignVersion, 'publish-technical'),
+  withDeliveryMilestone(leadBuild, '0.1.10', 'integrate-candidate')];
 export const technicalDecisionRules = Object.entries({
   'technical-routing': [['principal-engineer', 'product-owner', 'cpo'], 'routing_evidence'],
   'architecture-improvement-authorization': [['cto'], 'architecture_authorization'],

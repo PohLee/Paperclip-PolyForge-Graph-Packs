@@ -20,7 +20,7 @@ test('W3 versions declare contract pins and preserve legacy pins', () => {
     assert.ok(graph(id).requiredRunInputs.includes('contract_pins'));
     assert.ok(graph(id).nodes.filter(n => n.type === 'task').every(n => n.requiredInputs.includes('contract_pins')));
     if (id !== 'bug-fast-lane') assert.equal(pack.graphs.filter(g => g.id === id).length,
-      ({ 'technical-design': 5, verification: 4, implementation: 3 })[id] ?? 2);
+      ({ 'technical-design': 7, verification: 4, implementation: 4 })[id] ?? 2);
   }
 });
 
@@ -150,6 +150,8 @@ test('versionless starts validate the first Graph while explicit versions stay p
   const request = await api.startRun({ ...args, graphId: 'implementation' });
   assert.equal(request.graphVersion, undefined);
   await assert.rejects(api.startRun({ ...args, graphId: legacy.id, graphVersion: technicalVersions[legacy.id] }), /contract_pins/);
+  await assert.rejects(api.startRun({ ...args, graphId: legacy.id, graphVersion: '0.1.10' }), /contract_pins/);
+  await assert.rejects(api.startRun({ ...args, graphId: 'technical-design', graphVersion: '0.1.5' }), /contract_pins/);
   await assert.rejects(api.startRun({ ...args, graphId: legacy.id, graphVersion: 'unknown' }), /Graph not found/);
 });
 
