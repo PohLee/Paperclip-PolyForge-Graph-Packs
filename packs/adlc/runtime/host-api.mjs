@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { pack } from '../index.mjs';
 import { mergeProducers, currentAttemptPayload } from '../merge-producers.mjs';
 import {
@@ -21,6 +22,10 @@ import { assessSmallChangeAdmission, inspectSmallChangeSubmission } from './smal
 
 const validators=Object.freeze({
   ...technicalValidators,
+  product_scope: payload => {
+    if (typeof payload.requiresInteractionDesign !== 'boolean') throw new Error('Declare whether the scope requires interaction design');
+    return payload;
+  },
   grill_record:validateGrillRecord,
   intel_snapshot: snapshot => {
     if (!Array.isArray(snapshot.signals)) throw new Error('Intel snapshot needs a signals array');
@@ -78,12 +83,14 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
     if(typeof digest!=='string'||!digest.trim()) throw new Error('Trusted runValidationDigest returned an invalid digest');
     return digest;
   };
-  const automatedMerge = run => run.graph.id === 'verification' && run.graph.version === automatedVerificationVersion;
+  const automatedMerge = run => run.graph.id === 'verification' && [automatedVerificationVersion, '0.1.10'].includes(run.graph.version);
   const architectureDesign = run => run.graph.id === 'technical-design' && architectureDesignVersions.includes(run.graph.version);
   const improvement = run => run.graph.id === 'architecture-improvement' && run.graph.version === '0.1.0';
   const retrospective = run => run.graph.id === 'retro-correct' && run.graph.version === '0.1.0';
   const pinnedTechnicalRun = run => automatedMerge(run) || architectureDesign(run) ||
     technicalVersions[run.graph.id] === run.graph.version ||
+    (run.graph.id === 'implementation' && run.graph.version === '0.1.9') ||
+    (run.graph.id === 'bug-fast-lane' && run.graph.version === '0.1.1') ||
     (run.graph.id === 'technical-design' && run.graph.version === '0.1.1');
   const technicalRun = run => pinnedTechnicalRun(run) || improvement(run) || retrospective(run);
   const projectConfig = async ({ input }) => {
@@ -132,7 +139,11 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
         const report = read('review-head', 'pr_reviews');
         if (!report || report.headSha !== run.input.pr_head.headSha) throw new Error('Missing current PR review');
         if (outcome === 'pass' && !reviewPasses(report)) throw new Error('Blocking reviews must pass');
-        if (outcome === 'rework' && run.nodeStates[nodeId].reworkCount >= 2) throw new Error('Escalate after three review rounds');
+        const limit = run.graph.nodes.find(node => node.id === nodeId).maxReworks;
+        if (run.graph.version === '0.1.10' && outcome === 'escalate' && (run.nodeStates[nodeId].reworkCount ?? 0) < limit) {
+          throw new Error('Review escalation requires eight rounds');
+        }
+        if (outcome === 'rework' && run.nodeStates[nodeId].reworkCount >= limit) throw new Error('Escalate after ' + (limit + 1) + ' review rounds');
         break;
       }
       case 'acceptance-gate':
@@ -221,6 +232,32 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
     if (!technicalRun(run)) return;
     const { contract_pins: pins, pr_head: pr, verification_scope: scope } = run.input;
     const read = (node, kind) => latestPayload(run, node, kind);
+    if (run.graph.id === 'implementation' && run.graph.version === '0.1.9') {
+      if (payloads.spike_conclusion) {
+        const spike = read('inspect-spike', 'spike_plan'), result = payloads.spike_conclusion;
+        if (!spike?.required || !result.executionId || !result.assignee) throw new Error('Spike requires an independent execution against the PE plan');
+        await services.confirmDeveloperExecutions({ nodeId, actor, assignments: [
+          { id: spike.id, executionId: result.executionId, assignee: result.assignee }
+        ] });
+      }
+      if (payloads.technical_tickets?.tickets.some(ticket => !ticket.assignee?.trim())) throw new Error('Each ticket requires an assignee');
+      if (payloads.completion_ledger?.done.some(row => !row.executionId?.trim())) throw new Error('Completed tickets require an execution reference');
+    }
+    if (run.graph.id === 'verification' && run.graph.version === '0.1.10') {
+      if (payloads.head_security_review && payloads.head_security_review.headSha !== pr.headSha) throw new Error('Security review head changed');
+      if (payloads.pr_reviews && stableJson(payloads.pr_reviews.reviews['security-review']) !==
+        stableJson(read('security-review', 'head_security_review')?.review)) throw new Error('PE must preserve the independent security review');
+      if (payloads.verification_manifest && !payloads.verification_manifest.regressionCheck?.trim()) throw new Error('Full regression check required');
+    }
+    if (run.graph.id === 'bug-fast-lane' && run.graph.version === '0.1.1') {
+      const red = read('defect-red-check', 'red_test_commit');
+      const proof = payloads.defect_fix_proof;
+      if (proof && (!red || proof.redCommit !== red.redCommit || stableJson(proof.testPaths) !== stableJson(red.testPaths))) {
+        throw new Error('Fix must preserve the independently recorded red test');
+      }
+      if (payloads.implementation_pr) await services.inspectDefectFix({ run, pr: payloads.implementation_pr, red,
+        proof: read('fix-defect', 'defect_fix_proof') });
+    }
     const authorization = payloads.architecture_authorization;
     if (improvement(run) && authorization && !read('select-candidates', 'tech_debt_items')?.items.some(item =>
       item.id === authorization.itemId)) throw new Error('CTO authorization must cite a selected backlog Item');
@@ -297,6 +334,11 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
         .flatMap(group => ledger[group].map(row => row.ticketId));
       if (!plan || ticketIds.length !== plan.tickets.length || new Set(ticketIds).size !== ticketIds.length ||
         !plan.tickets.every(ticket => ticketIds.includes(ticket.id))) throw new Error('Ledger must cover every planned ticket exactly once');
+      if (run.graph.version === '0.1.9' && ledger.done.length) {
+        await services.confirmDeveloperExecutions({ nodeId, actor, assignments: ledger.done.map(row => ({
+          id: row.ticketId, executionId: row.executionId, assignee: plan.tickets.find(ticket => ticket.id === row.ticketId).assignee
+        })) });
+      }
       if (ledger.done.some(row => !row.worktree || !row.redCommit || !row.greenCommit || !row.selfReviewRef)) {
         throw new Error('Completed tickets require worktree, red and green commits, and self-review evidence');
       }
@@ -348,7 +390,7 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
       }
     }
   }
-  function validateDecisionRoute(run,nodeId,outcome) {
+  async function validateDecisionRoute(run,nodeId,outcome) {
     if(outcome==='human') return;
     const grillSource = {
       'request-triage@0.2.2': ['triage-disposition', 'assess-request'],
@@ -368,10 +410,30 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
       if(plan.writesPlanned && requiresHuman && outcome!=='human-review') throw new Error('G1 human approval is required');
       if(plan.writesPlanned === (outcome==='skip')) throw new Error('Backlog route must match the planned writes');
     }
-    if(nodeId==='requirements-gate' && run.graph.id==='requirements-baseline' && run.graph.version==='0.1.2' && outcome==='accept') {
+    if(nodeId==='requirements-gate' && run.graph.id==='requirements-baseline' && ['0.1.2','0.1.3'].includes(run.graph.version) && outcome==='accept') {
       const manifest=validateApprovalManifest(latestPayload(run,'prepare-g2','approval_manifest'));
       const review=latestPayload(run,'challenge-requirements','egm_report');
       if(!review || manifest.egmReportRef!==review.id) throw new Error('G2 must reference the current EGM report');
+      if (run.graph.version === '0.1.3') {
+        const scope = latestPayload(run, 'classify-scope', 'product_scope');
+        const interaction = manifest.deliverables.find(row => row.key === 'interaction-design');
+        if (!scope || (scope.requiresInteractionDesign && !interaction)) {
+          throw new Error('Frontend G2 approval requires a reviewed interaction-design revision');
+        }
+        if (interaction) {
+          const source = interaction.sourceRunId && await engine.getRun(interaction.sourceRunId);
+          const node = source?.nodeStates['design-interaction'];
+          const design = node?.attempts.at(-1)?.output?.creativeArtifacts?.interaction_design;
+          if (!design || source.packId !== 'creative-team' || source.graph.id !== 'pre-g2-interaction' ||
+            source.status !== 'completed' || node.status !== 'completed' ||
+            source.input.projectId !== run.input.projectId || source.input.paperclipCompanyId !== run.input.paperclipCompanyId ||
+            design.version !== interaction.revisionId ||
+            createHash('sha256').update(typeof design.interactionDocument === 'string'
+              ? design.interactionDocument : stableJson(design)).digest('hex') !== interaction.digest) {
+            throw new Error('Interaction revision must match the completed project Creative handoff');
+          }
+        }
+      }
       const reviewed = new Map(review.deliverables?.map(row => [row.key, row]));
       if (reviewed.size !== manifest.deliverables.length || manifest.deliverables.some(row =>
         reviewed.get(row.key)?.revisionId !== row.revisionId || reviewed.get(row.key)?.digest !== row.digest)) {
@@ -524,7 +586,7 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
       if(!run||run.packId!=='adlc') throw new Error('ADLC run not found');
       actor=await trustedActor(actor,{operation:'decideNode',run,nodeId,outcome});
       if (automatedMerge(run) && nodeId === 'g5' && actor.kind === 'agent' && outcome !== 'human') automationMode(run.mode, await projectConfig(run));
-      validateDecisionRoute(run,nodeId,outcome);
+      await validateDecisionRoute(run,nodeId,outcome);
       await validateTechnicalRoute(run,nodeId,outcome,actor,rest.evidence);
       const expectedRunDigest=snapshotDigest(run);
       if (automatedMerge(run) && nodeId === 'g5' && outcome === 'accept') {
@@ -541,7 +603,7 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
       const run=await engine.getRun(runId);
       if(!run||run.packId!=='adlc') throw new Error('ADLC run not found');
       actor=await trustedActor(actor,{operation:'resolveHumanGate',run,nodeId,outcome});
-      validateDecisionRoute(run,nodeId,outcome);
+      await validateDecisionRoute(run,nodeId,outcome);
       await validateTechnicalRoute(run,nodeId,outcome,actor,rest.evidence);
       const expectedRunDigest=snapshotDigest(run);
       return engine.resolveHumanGate({runId,nodeId,actor,outcome,...rest,expectedRunDigest});

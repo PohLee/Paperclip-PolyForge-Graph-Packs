@@ -147,6 +147,15 @@ export const technicalValidators = {
   },
   return_request: validateReturnRequest,
   completion_ledger: validateCompletionLedger,
+  head_security_review: payload => {
+    assert(sha(payload.headSha), 'Security review requires a PR head');
+    validateReviewFindings(payload.review);
+    return payload;
+  },
+  red_test_commit: payload => {
+    assert(sha(payload.redCommit) && nonemptyList(payload.testPaths) && nonempty(payload.checkName), 'A committed failing check and its paths are required');
+    return payload;
+  },
   pr_reviews: validateReviews,
   verification_manifest: payload => {
     validateVerificationManifest(payload);

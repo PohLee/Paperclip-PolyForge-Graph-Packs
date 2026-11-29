@@ -112,4 +112,12 @@ const requirements = {
   ]
 };
 
-export const targetWorkflowGraphs = [requestTriage, productDiscovery, externalIntel, requirements];
+export const targetWorkflowGraphs = [requestTriage, productDiscovery, externalIntel, requirements, {
+  ...requirements, version: '0.1.3',
+  nodes: requirements.nodes.map(node => node.id === 'classify-scope'
+    ? { ...node, produces: ['product_scope'], purpose: node.purpose + ' Record requiresInteractionDesign as a boolean.' }
+    : { ...node, ...(node.id === 'prepare-g2' && { purpose: node.purpose +
+        ' For interaction-design include sourceRunId of the completed pre-g2-interaction run, the interaction_design version as revisionId, and SHA-256 of its UTF-8 interactionDocument or canonical JSON payload.' }),
+      ...(node.requiredInputs && { requiredInputs: node.requiredInputs.map(kind => kind === 'scope_record' ? 'product_scope' : kind) }),
+      ...(node.candidateKinds && { candidateKinds: node.candidateKinds.map(kind => kind === 'scope_record' ? 'product_scope' : kind) }) })
+}];
