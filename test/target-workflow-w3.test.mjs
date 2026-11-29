@@ -20,7 +20,7 @@ test('W3 versions declare contract pins and preserve legacy pins', () => {
     assert.ok(graph(id).requiredRunInputs.includes('contract_pins'));
     assert.ok(graph(id).nodes.filter(n => n.type === 'task').every(n => n.requiredInputs.includes('contract_pins')));
     if (id !== 'bug-fast-lane') assert.equal(pack.graphs.filter(g => g.id === id).length,
-      ({ 'technical-design': 5, verification: 3 })[id] ?? 2);
+      ({ 'technical-design': 5, verification: 4, implementation: 3 })[id] ?? 2);
   }
 });
 
@@ -200,4 +200,20 @@ test('an accepted verification exception ends with a distinct owner exception ou
   assert.equal(terminal.output, 'verification_exception_accepted');
   await api.submitNode({ runId: run.id, nodeId: terminal.id, actor: owner });
   assert.equal((await engine.getRun(run.id)).status, 'completed');
+});
+
+test('current graph versions assign ticket orchestration and head-specific reviews', () => {
+  const find = (id, version, nodeId) => pack.graphs.find(graph => graph.id === id && graph.version === version)
+    .nodes.find(node => node.id === nodeId);
+  for (const id of ['plan-tickets', 'build-tickets', 'integrate-candidate']) {
+    assert.equal(find('implementation', '0.1.9', id).role, 'lead-engineer');
+  }
+  const verify = id => find('verification', '0.1.10', id);
+  assert.equal(verify('security-review').role, 'security-engineer');
+  assert.equal(verify('review-head').role, 'principal-engineer');
+  assert.ok(verify('review-head').independentOf.includes('security-review'));
+  assert.equal(verify('review-route').maxReworks, 7);
+  assert.equal(verify('review-route').reworkTarget, 'security-review');
+  assert.equal(verify('verify-head').shadow.required, true);
+  assert.equal(verify('verification-exception').reworkTarget, 'verify-head');
 });

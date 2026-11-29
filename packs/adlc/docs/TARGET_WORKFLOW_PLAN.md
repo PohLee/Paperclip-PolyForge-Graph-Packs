@@ -109,7 +109,7 @@ WP2.1 through WP2.5 are included in ADLC 0.3.14 and Creative Team 0.3.4. The hos
 | --- | --- | --- |
 | WP3.1 | Packs | G-T1：`technical-design` 新版本（clarification-request 退回、SPEC-01..N、EGM implementation scope、G4 后技术契约单独 PR） |
 | WP3.2 | Packs | G-T2：由技术契约合入触发；spike、拆 ticket、worktree + TDD、spec-amendment-request；保留 `implementation` 独立评审与 CTO 验收 |
-| WP3.3 | Packs | G-T3：组合 `verification` + `code-delivery`；modernize、证据型评审循环（3 轮）、验证清单判定、风险评估、PR 引用契约须为当前有效版本 |
+| WP3.3 | Packs | G-T3：组合 `verification` + `code-delivery`；modernize、证据型评审循环（8 轮）、验证清单判定、风险评估、PR 引用契约须为当前有效版本 |
 | WP3.4 | Packs | G-T4：bug 快线（triage 状态机、红测、无 BDD ID 时的 defect 验收 ID） |
 | WP3.5 | Core | 契约失效检查：新版产品契约合入时暂停受影响工单、阻止旧 PR 合并；owner 紧急冻结 |
 | WP3.6 | Core | 动态席位解析与 fallback（仅基础设施错误切换、每次重查厂商约束、等待截止时间） |

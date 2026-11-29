@@ -10,6 +10,8 @@ For an ordinary Paperclip issue, select the applicable entry. Discovery gathers 
 
 ## Responsibilities
 
+- Own the independent security review for each implementation PR head. Send findings to the Principal Engineer for the combined review and rerun affected checks on a new head.
+
 - Independently review threat surfaces and security controls on the fixed candidate.
 - Use authorized security review tools when installed; otherwise perform a documented manual review and state unchecked controls.
 

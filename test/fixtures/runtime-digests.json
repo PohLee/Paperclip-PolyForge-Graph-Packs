@@ -187,5 +187,15 @@
     "packs/adlc-creative-team/graphs/design-publication.mjs": "ef4ce47e7e4a66a0696f5e93e7b25366676d4fccb1e1ed5fc74dc7658f5dc42d",
     "packs/adlc-creative-team/runtime/artifact-lineage.mjs": "f2bb7662e17bd796d8f7cfa0c9572e2eed734a874fe73b11ba7312251e8f26af",
     "packs/adlc-creative-team/runtime/host-api.mjs": "b752e5e831f460a737e5a425d5f4ae543141be15734f196badbaa19b7361dba8"
+  },
+  "adlc@0.3.20": {
+    "packs/adlc-creative-team/contracts/contract-pins.mjs": "34dec33d09c876eab237c1514dc9b1565372fdf1b2a6eaee6520a9e5f1162561",
+    "packs/adlc/backlog.mjs": "001cb113c2cb944c82fd6134843bf41953241f6006bfa41dc93f00a003065684",
+    "packs/adlc/merge-producers.mjs": "300f12e6d2170257a0394921eb9dbb5a9ff7ad4bd49ac26d5af7f541fb053366",
+    "packs/adlc/product-method-contracts.mjs": "bf6dd9b84943bf65fc41ef17cabf109b4be48e8bf2d6ba5f2ec011d4357d5be8",
+    "packs/adlc/product-review.mjs": "6add371e7d69fe7a49c93d3953d944a4961564bd0daf19bfdbfb08715c06131c",
+    "packs/adlc/runtime/host-api.mjs": "370111ab759e292381a4ab624524eaf6c19c61980f4b1d2964de6bccb31167d2",
+    "packs/adlc/runtime/small-change.mjs": "e9ec2b3240b0a6e58b1bf39c83b868a3c2f2b398fcb4142ad850457bb4a701b8",
+    "packs/adlc/runtime/technical-workflow.mjs": "1f7a92a02e929bb5894448b5ac4478fa356b08f07adb94a8421887ae9f93a53f"
   }
 }

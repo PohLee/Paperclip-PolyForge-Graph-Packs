@@ -233,9 +233,51 @@ const retrospective = {
   ].map(([from, to, when]) => ({ from, to, ...(when && { when }) }))
 };
 
+const leadBuild = {
+  ...build, version: '0.1.9',
+  nodes: build.nodes.map(node => {
+    if (node.id === 'run-spike') return { ...node, purpose: node.purpose +
+      ' Delegate the prototype to an independent developer via a child issue titled [spikePlanId] followed by the objective. Cite assignee and successful executionId in the conclusion, including negative experiments.' };
+    if (node.id === 'plan-tickets') return { ...node, role: 'lead-engineer',
+      purpose: node.purpose + ' Set each ticket assignee to a Paperclip developer agent ID and orchestrate work against its dependencies.' };
+    if (node.id === 'build-tickets') return { ...node, purpose: node.purpose +
+      ' Create a Paperclip child issue under this build task for each assigned developer, with a title starting [ticketId] and an isolated worktree. For every done ticket include the successful child heartbeat executionId in the ledger.' };
+    if (node.id === 'integrate-candidate') return { ...node, purpose: node.purpose +
+      ' Own babysit-pr through checks and requested changes. Bind subsequent review and QA to the resulting head.' };
+    return node;
+  })
+};
+
+const independentVerify = {
+  ...automatedVerify, version: '0.1.10',
+  compatibility: { requiredCapabilities: { 'shadow-review-execution': '>=1.0.0 <2.0.0' } },
+  nodes: automatedVerify.nodes.flatMap(node => {
+    if (node.id === 'review-head') return [
+      task('security-review', 'security-engineer', 'Review the exact PR head independently. Submit headSha and the security-review findings as review, covering the six review dimensions. Attach the artifact digest for QA.', ['head_security_review'], ['contract_pins', 'pr_head']),
+      { ...node, independentOf: ['security-review'], requiredInputs: [...node.requiredInputs, 'head_security_review'],
+        purpose: node.purpose.replace('and security-review as blocking reviews', 'as blocking reviews and incorporate the independent Security Engineer review')
+          .replace('three rounds', 'eight rounds') + ' Include the security findings verbatim and attach the pr_reviews artifact digest for QA.' }
+    ];
+    if (node.id === 'review-route') return [{ ...node, maxReworks: 7, reworkTarget: 'security-review' }];
+    if (node.id === 'verification-exception') return [{ ...node, reworkOutcome: 'accept', reworkTarget: 'verify-head' }];
+    if (node.id === 'verification-exception-accepted') return [];
+    if (node.id === 'verify-head') return [{ ...node, shadow: pick(verification, 'qa').shadow,
+      candidateNodes: ['review-head', 'security-review'], candidateKinds: ['pr_reviews', 'head_security_review'],
+      purpose: node.purpose + ' Run the full regression suite and attach the successful check name as regressionCheck.' }];
+    return [node];
+  }),
+  edges: automatedVerify.edges.filter(link => link.to !== 'verification-exception-accepted').map(link => link.to === 'review-head'
+    ? { ...link, to: 'security-review' } : link).concat({ from: 'security-review', to: 'review-head' })
+};
+
+const provenBug = { ...bug, version: '0.1.1', nodes: bug.nodes.map(node => node.id === 'defect-red-check'
+  ? { ...node, produces: [...node.produces, 'red_test_commit'], purpose: node.purpose +
+    ' Record redCommit, testPaths and failing CI check name in red_test_commit.' }
+  : node.id === 'fix-defect' ? { ...node, requiredInputs: [...node.requiredInputs, 'red_test_commit'] } : node) };
+
 export const targetTechnicalGraphs = [technicalDesign, build, verify, observe, bug, automatedVerify,
   improvement, architectureDesign, retrospective,
-  updateTechnicalPublication(technicalDesign, '0.1.3'), updateTechnicalPublication(architectureDesign, architectureDesignVersion)];
+  updateTechnicalPublication(technicalDesign, '0.1.3'), updateTechnicalPublication(architectureDesign, architectureDesignVersion), leadBuild, independentVerify, provenBug];
 export const technicalDecisionRules = Object.entries({
   'technical-routing': [['principal-engineer', 'product-owner', 'cpo'], 'routing_evidence'],
   'architecture-improvement-authorization': [['cto'], 'architecture_authorization'],
