@@ -96,10 +96,10 @@ test('WP4.1 G3 accepts only the exact clean in-system audit with unchanged behav
 test('WP4.2 G-T1 verifies current CTO authorization against its original project and exact backlog Item', async () => {
   const authorization = { id: 'auth', version: '1', itemId: 'debt-1',
     invariantIds: ['INV-1'], regressionStandards: ['REG-1'], priority: 1, capacityShare: 0.2 };
+  const attempt = completedArtifact('adlcProductMethods', 'architecture_authorization', authorization);
   const source = { id: 'source', packId: 'adlc', graph: graph('architecture-improvement', '0.1.0'), input: { projectId: 'project' },
     nodeStates: {
-      'prioritize-tech-debt': { status: 'completed', artifacts: [{ kind: 'architecture_authorization', ...authorization }],
-        attempts: [{ output: { adlcProductMethods: { architecture_authorization: authorization } } }] },
+      'prioritize-tech-debt': { status: 'completed', ...attempt, attempts: [attempt] },
       'authorize-tech-debt': { attempts: [{ decisionId: 'decision' }] }
     } };
   const engine = { getRun: async id => id === source.id ? source : null, startRun: async args => args,

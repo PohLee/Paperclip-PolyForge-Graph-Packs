@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { pack } from '../index.mjs';
 import { blocksAcceptance, checkAttemptGuardrails, checkGuardrails, checkPrincipleProposal, principleIdsFrom, requiresGuardrails } from './engineering-principles.mjs';
 import { mergeProducers, currentAttemptPayload } from '../merge-producers.mjs';
+import { currentNodePayload } from '../../adlc-creative-team/runtime/current-candidate.mjs';
 import {
   validateRequestBrief, validateEvidenceLedger, validateExperimentRecord, validateExperimentRoute,
   validateRequirementsHandoff, validateCompetitiveDiff, validateCompetitiveRoute, validateInvestmentCase,
@@ -15,9 +16,10 @@ import { productCouncilRoles } from '../target-workflow-graphs.mjs';
 
 import {
   assertCurrentPull, assertVerificationRoute, assessImplementationRisk, reviewPasses, samePins,
-  technicalValidators, technicalVersions, validateTechnicalInputs, checkModernizeBasis, checkCompatibilityProof, checkReviewAxes,
+  technicalValidators, technicalVersions, validateTechnicalInputs, checkModernizeBasis, checkCompatibilityProof,
   checkDesignBasis, checkDesignReadback, checkLeadHandoff
 } from './technical-workflow.mjs';
+import { checkQaApprovalSubjects, checkVerificationEvidence, compatibilityReview, independentReview } from './verification-evidence.mjs';
 
 import { architectureDesignVersions, automatedVerificationVersion, retrospectiveSources } from '../target-technical-graphs.mjs';
 import { assessW4ImplementationRisk, automationMode, canAgentApproveMerge, mergeEvidenceComplete } from './technical-workflow.mjs';
@@ -58,11 +60,8 @@ const stableJson=value=>JSON.stringify(value,(_key,item)=>item&&typeof item==='o
   ?Object.fromEntries(Object.entries(item).sort(([left],[right])=>left.localeCompare(right))):item);
 
 function latestPayload(run,nodeId,kind) {
-  const nodeState=run.nodeStates[nodeId], attempt=nodeState?.attempts?.at(-1);
-  if(!attempt||nodeState.status!=='completed') return null;
-  const ref=[...(nodeState.artifacts??[])].reverse().find(item=>item.kind===kind);
-  const payload=attempt.output?.adlcProductMethods?.[kind];
-  return ref&&payload?.id===ref.id&&payload?.version===ref.version ? payload : null;
+  return run.nodeStates[nodeId]?.status === 'completed'
+    ? currentNodePayload(run, nodeId, kind, 'adlcProductMethods') : null;
 }
 
 export function candidatePayload(run, ref) {
@@ -116,8 +115,6 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
     }
     if (payloads.approval_manifest) checkCouncilManifest(currentCouncil(run), payloads.approval_manifest);
   }
-  const compatibilityReview = run => run.graph.id === 'verification' && run.graph.version === '0.1.11';
-  const independentReview = run => run.graph.id === 'verification' && ['0.1.10', '0.1.11'].includes(run.graph.version);
   const automatedMerge = run => independentReview(run) || (run.graph.id === 'verification' && run.graph.version === automatedVerificationVersion);
   const architectureDesign = run => run.graph.id === 'technical-design' && architectureDesignVersions.includes(run.graph.version);
   const leadImplementation = run => run.graph.id === 'implementation' && ['0.1.9', '0.1.10', '0.1.11'].includes(run.graph.version);
@@ -215,6 +212,12 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
       case 'verification-exception': {
         const manifest = read('verify-head', 'verification_manifest');
         const exception = nodeId === 'verification-exception';
+        // The owner's hold can stop a run whose QA candidate is unavailable.
+        // Core still authenticates the decision and binds its required evidence.
+        if (exception && outcome === 'hold' && !manifest) break;
+        if (manifest && independentReview(run) && !exception && outcome === 'accept') {
+          checkVerificationEvidence(run, 'verification_manifest', manifest, latestPayload);
+        }
         assertVerificationRoute(manifest, outcome, exception, compatibilityReview(run));
         if (exception && outcome === 'accept' && (actor.kind !== 'human' || !actor.roles.includes('human-owner') ||
           !evidence.some(item => item.kind === 'acceptance_exception' && item.reason && item.risk))) {
@@ -253,14 +256,9 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
         if (outcome === 'accept') {
           if (!automatedMerge(run) && (actor.kind !== 'human' || !actor.roles.includes('human-owner'))) throw new Error('G5 requires a human owner');
           if (automatedMerge(run)) {
-            const pr = run.input.pr_head;
             const verification = read('verify-head', 'verification_manifest');
-            const mergeEvidence = evidence.filter(item => item.kind === 'merge_evidence');
-            if (!verification || mergeEvidence.length !== 1 ||
-              ![{ id: `pr:${pr.repository}#${pr.pullNumber}`, version: pr.headSha }, verification].every(subject =>
-                mergeEvidence[0].subjectRefs?.some(ref => ref.artifactId === subject.id && ref.version === subject.version))) {
-              throw new Error('G5 approval must bind the PR head and verification manifest');
-            }
+            checkQaApprovalSubjects(run, nodeId, evidence, verification);
+            if (independentReview(run)) checkVerificationEvidence(run, 'verification_manifest', verification, latestPayload);
           }
           const snapshot = await inspectPull(run);
           const context = read('prepare-g5', 'merge_context');
@@ -295,7 +293,7 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
       }
     }
     if (!technicalRun(run)) return;
-    const { contract_pins: pins, pr_head: pr, verification_scope: scope } = run.input;
+    const { contract_pins: pins, pr_head: pr } = run.input;
     const read = (node, kind) => latestPayload(run, node, kind);
     if (leadImplementation(run)) {
       if (run.graph.version === '0.1.11' && payloads.implementation_pr) checkLeadHandoff(payloads.implementation_pr, actor.id);
@@ -309,17 +307,7 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
       if (payloads.technical_tickets?.tickets.some(ticket => !ticket.assignee?.trim())) throw new Error('Each ticket requires an assignee');
       if (payloads.completion_ledger?.done.some(row => !row.executionId?.trim())) throw new Error('Completed tickets require an execution reference');
     }
-    if (compatibilityReview(run)) {
-      if (payloads.modernize_report) checkModernizeBasis(payloads.modernize_report, pr.headSha);
-      if (payloads.pr_reviews) checkReviewAxes(payloads.pr_reviews);
-      if (payloads.verification_manifest) checkCompatibilityProof(payloads.verification_manifest, read('modernize', 'modernize_report'));
-    }
-    if (independentReview(run)) {
-      if (payloads.head_security_review && payloads.head_security_review.headSha !== pr.headSha) throw new Error('Security review head changed');
-      if (payloads.pr_reviews && stableJson(payloads.pr_reviews.reviews['security-review']) !==
-        stableJson(read('security-review', 'head_security_review')?.review)) throw new Error('PE must preserve the independent security review');
-      if (payloads.verification_manifest && !payloads.verification_manifest.regressionCheck?.trim()) throw new Error('Full regression check required');
-    }
+    for (const [kind, payload] of Object.entries(payloads)) checkVerificationEvidence(run, kind, payload, latestPayload);
     if (run.graph.id === 'bug-fast-lane' && run.graph.version === '0.1.1') {
       const red = read('defect-red-check', 'red_test_commit');
       const proof = payloads.defect_fix_proof;
@@ -417,11 +405,6 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
         throw new Error('Completed tickets require worktree, red and green commits, and self-review evidence');
       }
     }
-    const manifest = payloads.verification_manifest;
-    if (manifest && (manifest.checkoutSha !== pr.headSha ||
-      stableJson(manifest.expectedScenarios) !== stableJson(scope.expectedScenarios) ||
-      stableJson(manifest.dimensions) !== stableJson(scope.dimensions))) throw new Error('Verification must use exact head and approved scope');
-    if (payloads.pr_reviews && payloads.pr_reviews.headSha !== pr.headSha) throw new Error('Review must match PR head');
     if (nodeId === 'prepare-g5') {
       const context = payloads.merge_context;
       const head = payloads.merge_pr_head;
@@ -434,6 +417,7 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
       const context = read('prepare-g5', 'merge_context');
       const verification = read('verify-head', 'verification_manifest');
       const decisionId = run.nodeStates.g5.attempts.at(-1)?.decisionId;
+      if (independentReview(run)) checkQaApprovalSubjects(run, 'g5', run.nodeStates.g5.attempts.at(-1)?.evidence, verification);
       if (request.runId !== run.id || request.decisionId !== decisionId || request.repository !== pr.repository ||
         request.pullNumber !== pr.pullNumber || request.headSha !== pr.headSha ||
         request.manifest?.id !== verification.id || request.manifest?.revisionId !== verification.version ||
@@ -567,12 +551,8 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
       }
       if(node.type==='task'&&active&&attempt) for(const kind of node.produces??[]) {
         if(!validators[kind]) continue;
-        const artifact=[...(state.artifacts??[])].reverse().find(item=>item.kind===kind);
-        const attemptArtifact=[...(attempt.artifacts??[])].reverse().find(item=>item.kind===kind);
-        const payload=attempt.output?.adlcProductMethods?.[kind];
-        const statePayload=state.output?.adlcProductMethods?.[kind];
-        if(!artifact||!attemptArtifact||artifact.id!==attemptArtifact.id||artifact.version!==attemptArtifact.version
-          ||!payload||payload.id!==artifact.id||payload.version!==artifact.version||stableJson(payload)!==stableJson(statePayload)) {
+        const payload = currentNodePayload(run, node.id, kind, 'adlcProductMethods');
+        if (!payload || !state.output?.adlcProductMethods?.[kind]) {
           addIssue('current-artifact-mismatch',`nodeStates.${node.id}.output.adlcProductMethods.${kind}`,'Current node output, attempt output, and artifact envelopes do not agree.','Restore the exact current payload or rerun the producing node.');
           continue;
         }
@@ -583,21 +563,23 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
             checkDesignReadback(payload, latestPayload(run, 'draft-technical-design', 'technical_specs').specs);
           }
           if (leadImplementation(run) && run.graph.version === '0.1.11' && kind === 'implementation_pr') checkLeadHandoff(payload, attempt.actor.id);
-          if (compatibilityReview(run)) {
-            if (kind === 'modernize_report') checkModernizeBasis(payload, run.input.pr_head.headSha);
-            if (kind === 'pr_reviews') checkReviewAxes(payload);
-            if (kind === 'verification_manifest') checkCompatibilityProof(payload, latestPayload(run, 'modernize', 'modernize_report'));
-          }
+          if (independentReview(run)) checkVerificationEvidence(run, kind, payload, latestPayload);
           if (kind === 'retro_report' && retrospective(run)) checkRetroPrinciples(run, payload);
-          validatedSubjectRefs.push({id:artifact.id,version:artifact.version,kind}); currentPayloads.set(`${node.id}:${kind}`,payload);
+          validatedSubjectRefs.push({id:payload.id ?? payload.artifactId,version:payload.version,kind}); currentPayloads.set(`${node.id}:${kind}`,payload);
         }
-        catch(error) { addIssue('artifact-schema-invalid',`nodeStates.${node.id}.attempts.current.output.adlcProductMethods.${kind}`,String(error.message??error),'Repair the payload and submit a new artifact version.'); }
+        catch(error) { addIssue('artifact-schema-invalid',`nodeStates.${node.id}.attempts.current.output.adlcProductMethods.${kind}`,
+          `${payload.id ?? payload.artifactId}@${payload.version}: ${error.message ?? error}`,
+          kind === 'verification_manifest' ? 'Return the report to QA for a new revision and review its evidence again.' : 'Repair the payload and submit a new artifact version.'); }
       }
       if(node.type==='decision'&&state.outcome!==undefined&&state.outcome!==null) {
         const decisionId=attempt?.decisionId;
         const matching=decisions.filter(item=>item.id===decisionId&&item.runId===run.id&&item.nodeId===node.id&&item.status==='decided'&&item.outcome===state.outcome);
         if(!attempt||matching.length!==1) { addIssue('decision-record-mismatch',`nodeStates.${node.id}.outcome`,'Current route does not have exactly one matching persisted decision record for this run.','Restore the matching decision record or reapply the decision through the trusted wrapper.'); continue; }
         try {
+          if (independentReview(run) && state.status === 'completed' && state.outcome === 'accept' &&
+              ['acceptance-gate', 'g5'].includes(node.id)) {
+            checkQaApprovalSubjects(run, node.id, matching[0].evidence, latestPayload(run, 'verify-head', 'verification_manifest'));
+          }
           if (councilGraph(run) && ['product-council-route','requirements-gate'].includes(node.id)) await validateDecisionRoute(run,node.id,state.outcome,{ recovery: true });
           if(node.id==='experiment-gate'&&state.outcome!=='human') validateExperimentRoute(currentPayloads.get('assess-probe:experiment_record')??null,state.outcome);
           if(node.id==='watch-route'&&state.outcome!=='human') validateCompetitiveRoute(currentPayloads.get('compare-snapshots:competitive_diff')??null,state.outcome);

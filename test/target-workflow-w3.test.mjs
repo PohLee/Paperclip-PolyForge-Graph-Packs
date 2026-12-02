@@ -89,9 +89,10 @@ test('WP3.3 checks QA scope, exception, risk floors, current head and current pi
 
 test('WP3.3 host checks the owner and rereads the PR before G5 approval', async () => {
   const context = { id: 'R1', version: '1', modelRisk: 'low', risk: { riskLevel: 'low', neverAutoMerge: [] } };
+  const attempt = { artifacts: [{ id: context.id, version: context.version, kind: 'merge_context' }],
+    output: { adlcProductMethods: { merge_context: context } } };
   const run = { id: 'run', packId: 'adlc', graph: graph('verification'), input: { pr_head: { headSha }, contract_pins: pins },
-    nodeStates: { 'prepare-g5': { status: 'completed', artifacts: [{ ...context, kind: 'merge_context' }],
-      attempts: [{ output: { adlcProductMethods: { merge_context: context } } }] } } };
+    nodeStates: { 'prepare-g5': { status: 'completed', ...attempt, attempts: [attempt] } } };
   const owner = { id: 'owner', kind: 'human', executionId: null, roles: ['human-owner'] };
   let actualHead = headSha;
   const api = createAdlcHostApi({ engine: { getRun: async () => run, decideNode: async args => args },

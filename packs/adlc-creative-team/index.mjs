@@ -108,13 +108,13 @@ export function resolveOrganization(activePacks=[]) {
 }
 
 export const pack = Object.freeze({
-  id:'creative-team',version:'0.3.10',schemaVersion:1,
+  id:'creative-team',version:'0.3.11',schemaVersion:1,
   compatibility:{coreRange:'>=0.8.9 <0.9.0',contracts:{graph:1,decision:1,evidence:1},requiredCapabilities:{'workflow-composition':'^1.0.0'}},
   graphStartRoles:{'pre-g2-interaction':['product-designer','interaction-designer','human-owner'],'g3-visual-contract':['product-designer','design-director','human-owner'],'brand-foundation-contract':['human-owner'],'brand-foundation-composed':['human-owner']},
   organization,graphs:allGraphs,roles,skills,decisionRules,policyDocuments,policyDocumentDigests,methodReferences,brandMethods,runtimeRequirements,
   policies:{decisionTraceRequired:false,artifactValidation:'host-callable-pack-validator',review:{independentExecutionRequired:true},
     conceptSprint:{minCount:3,maxCount:5,completionRequiresRealImages:true,oneGallery:true}},
-  release:{digest:'sha256:7a2e9079fdb05fd7ef8a0b4e9e78620698f2c5e6b22822b109ca2051074b8525',builtAt:'2026-12-02T00:00:00.000Z',status:'candidate'},
+  release:{digest:'sha256:9afd0c6e6143a3f862083fdeb136ed7183ba401fb1d35da150e912854c3648da',builtAt:'2026-12-02T00:00:00.000Z',status:'candidate'},
 });
 
 export function loadPack() { return pack; }

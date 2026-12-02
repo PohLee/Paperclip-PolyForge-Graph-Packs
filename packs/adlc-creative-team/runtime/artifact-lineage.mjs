@@ -1,4 +1,5 @@
 import { validateSelection } from '../adapters/concept-gallery/index.mjs';
+import { currentNodePayload } from './current-candidate.mjs';
 
 const refId=ref=>ref?.id??ref?.artifactId;
 const isRef=ref=>ref&&typeof ref==='object'&&refId(ref)&&ref.version;
@@ -7,24 +8,24 @@ export const equalArtifactRefs=(left,right)=>Array.isArray(left)&&Array.isArray(
 
 export function createArtifactLineage(run) {
   function latest(nodeId,kind) {
-    const attempts=run.nodeStates[nodeId]?.attempts??[];
-    for(let i=attempts.length-1;i>=0;i--) {
-      const value=attempts[i].output?.creativeArtifacts?.[kind];
-      if(value) return value;
-    }
-    return null;
+    return currentNodePayload(run, nodeId, kind, 'creativeArtifacts');
   }
   function exactRecord(ref) {
+    let envelope = null;
     for(const node of run.graph.nodes) for(const attempt of run.nodeStates[node.id]?.attempts??[]) {
       const item=(attempt.artifacts??[]).find(item=>same(item,ref));
-      if(item) return {item,attempt,node,payload:attempt.output?.creativeArtifacts?.[item.kind]};
+      if (!item) continue;
+      const payload = attempt.output?.creativeArtifacts?.[item.kind];
+      if (same(payload, item)) return { item, attempt, node, payload };
+      // Self-review can replace the saved output while retaining the earlier envelope.
+      envelope ??= { item, attempt, node, payload: null };
     }
-    return null;
+    return envelope;
   }
   function current(ref,nodeId,kind,message) {
     const expected=latest(nodeId,kind);
     const state=run.nodeStates[nodeId];
-    if(state?.status!=='completed'||!same(ref,expected)||!(state.artifacts??[]).some(item=>item.kind===kind&&same(item,ref))) throw new Error(message);
+    if(state?.status!=='completed'||!same(ref,expected)) throw new Error(message);
     return expected;
   }
   function selectedConceptRef(ref) {

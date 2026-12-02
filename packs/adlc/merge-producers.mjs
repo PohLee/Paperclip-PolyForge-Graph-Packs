@@ -5,17 +5,4 @@ export const mergeProducers = Object.freeze([
   { kind: "design_publication_request", packId: "creative-team", graphId: "g3-visual-contract", versions: ["0.1.1", "0.1.2", "0.1.3"], nodeId: "publish-design", gateNodeId: "g3", candidateKind: "visual_manifest", candidateNodeId: "prepare-visual-manifest", section: "design", auditKind: "visual_audit", auditNodeId: "design-audit" },
 ].map(row => Object.freeze({ ...row, versions: Object.freeze(row.versions) })));
 
-export function currentAttemptPayload(run, { nodeId, artifactId, id, version, kind }, namespace) {
-  const states = nodeId ? [run.nodeStates[nodeId]] : Object.values(run.nodeStates);
-  const payloads = states.flatMap(state => {
-    const attempt = state?.attempts?.at(-1);
-    const matches = item => item.id === (artifactId ?? id) && item.version === version && (!kind || item.kind === kind);
-    const ref = state?.artifacts?.find(matches);
-    if (!ref) return [];
-    const latest = attempt?.artifacts?.findLast(item => item.kind === ref.kind && item.id === ref.id);
-    if (!latest || !matches(latest)) return [];
-    const payload = attempt.output?.[namespace]?.[ref.kind];
-    return payload?.id === ref.id && payload.version === version ? [payload] : [];
-  });
-  return payloads.length === 1 ? payloads[0] : null;
-}
+export { currentAttemptPayload } from '../adlc-creative-team/runtime/current-candidate.mjs';

@@ -7,7 +7,7 @@ import { pack as creative } from '../packs/adlc-creative-team/index.mjs';
 import { installedPacks, installedReleasePaths } from '../catalog.mjs';
 
 test('pack payload digests match LF release values', () => {
-  for (const [pack, expected] of [[adlc,'a9dce7876eff700b5dcb3b157eded8bed7fb00a9231c75ce4a149ed86ccc11be'],[marketing,'1c070d0121ad1afaf269488126698b1a27a6cea970c47feeb2f248c9d1270c2b'],[creative,'7a2e9079fdb05fd7ef8a0b4e9e78620698f2c5e6b22822b109ca2051074b8525']]) {
+  for (const [pack, expected] of [[adlc,'a899c80e6a929445b0d9a0d6e50d08fad0921d5a775704f75d841d9d57c126b5'],[marketing,'1c070d0121ad1afaf269488126698b1a27a6cea970c47feeb2f248c9d1270c2b'],[creative,'9afd0c6e6143a3f862083fdeb136ed7183ba401fb1d35da150e912854c3648da']]) {
     const { release, ...payload } = pack;
     assert.equal(createHash('sha256').update(JSON.stringify(payload)).digest('hex'), expected);
   }

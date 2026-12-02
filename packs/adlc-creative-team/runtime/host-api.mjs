@@ -10,6 +10,7 @@ import { renderGalleryHtml, validateConceptSet, validateSelection, validateStati
 import { assertCreativeArtifact, validateCreativeArtifact } from '../contracts/validate.mjs';
 import { validateContractPins } from '../contracts/contract-pins.mjs';
 import { createArtifactLineage } from './artifact-lineage.mjs';
+import { currentAttemptPayload } from './current-candidate.mjs';
 
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
 const stableJson=value=>JSON.stringify(value,(key,item)=>item&&typeof item==='object'&&!Array.isArray(item)?Object.fromEntries(Object.keys(item).sort().map(name=>[name,item[name]])):item);
@@ -19,9 +20,6 @@ const sameRef=(left,right)=>isRef(left)&&isRef(right)&&refId(left)===refId(right
 const successOutcomes=new Set(['ready','complete','verified','accepted']);
 
 const latestPayload=(run,nodeId,kind)=>createArtifactLineage(run).latest(nodeId,kind);
-function records(run) {
-  return run.graph.nodes.flatMap(node=>(run.nodeStates[node.id]?.attempts??[]).flatMap(attempt=>(attempt.artifacts??[]).map(item=>({item,attempt,node, payload:attempt.output?.creativeArtifacts?.[item.kind]}))));
-}
 const exactRecord=(run,ref)=>createArtifactLineage(run).exactRecord(ref);
 const automatedVisual = graph => graph.id === designPublication.graphId && designPublication.versions.includes(graph.version);
 const pinnedVisual = graph => graph.id === designPublication.graphId && !['0.1.0', '0.1.1'].includes(graph.version);
@@ -86,15 +84,7 @@ async function insideRoot(root, relative) {
 }
 
 export function candidatePayload(run, ref) {
-  const states = ref.nodeId ? [run.nodeStates[ref.nodeId]] : Object.values(run.nodeStates);
-  const payloads = states.flatMap(state => {
-    const attempt = state?.attempts?.at(-1);
-    const artifact = state?.artifacts?.find(item => sameRef(item, ref) && (!ref.kind || item.kind === ref.kind));
-    if (!artifact || !attempt?.artifacts?.some(item => item.kind === artifact.kind && sameRef(item, ref))) return [];
-    const payload = attempt.output?.creativeArtifacts?.[artifact.kind];
-    return sameRef(payload, ref) ? [payload] : [];
-  });
-  return payloads.length === 1 ? payloads[0] : null;
+  return currentAttemptPayload(run, ref, 'creativeArtifacts');
 }
 
 export function createCreativeHostApi({engine,artifactRootForRun,hasImageProvider,decodeImage,loadExternalArtifact,getArtifactProvenance,resolveDecisionEvidence,resolveActor,authorizeBrandSelection,loadBrandContext,runValidationDigest,services={}}={}) {
@@ -196,12 +186,16 @@ export function createCreativeHostApi({engine,artifactRootForRun,hasImageProvide
     if(set.requestedCount!==requestedCount(run)) throw new Error('Concept set count differs from the frozen brief');
     const renderNodes=run.graph.nodes.filter(node=>/^render-\d\d$/.test(node.id)&&run.nodeStates[node.id]?.status==='completed');
     if(renderNodes.length!==set.requestedCount) throw new Error('Concept set does not match the exact number of completed render branches');
-    const expected=new Set(renderNodes.map(node=>`concept_image_${node.id.slice(-2)}`));
+    const renders = renderNodes.map(node => {
+      const kind = `concept_image_${node.id.slice(-2)}`;
+      return { kind, payload: latestPayload(run, node.id, kind) };
+    });
     for(const candidate of set.candidates) {
-      const pair=records(run).find(row=>expected.has(row.item.kind)&&row.item.id===candidate.id&&row.item.version===candidate.version);
-      if(!pair) throw new Error(`Concept ${candidate.id}@${candidate.version} is not a current render artifact`);
-      if(pair.payload?.image?.digest!==candidate.image.digest||pair.payload?.image?.path!==candidate.image.path) throw new Error(`Concept ${candidate.id} changed after its render artifact was frozen`);
-      await verifyImage(run,pair.item.kind,candidate);
+      const matches = renders.filter(render => sameRef(render.payload, candidate));
+      if(matches.length !== 1) throw new Error(`Concept ${candidate.id}@${candidate.version} is not a current render artifact`);
+      const { kind, payload } = matches[0];
+      if(payload.image?.digest!==candidate.image.digest||payload.image?.path!==candidate.image.path) throw new Error(`Concept ${candidate.id} changed after its render artifact was frozen`);
+      await verifyImage(run,kind,candidate);
     }
     return set;
   }
@@ -297,7 +291,7 @@ export function createCreativeHostApi({engine,artifactRootForRun,hasImageProvide
       const review=latestPayload(run,'review-set','concept_set_review');
       if(review?.disposition!=='complete') throw new Error('Cannot complete a concept set without a complete review');
       if(review.candidateRefs?.length!==requestedCount(run)) throw new Error('Review does not reference every requested concept candidate');
-      for(const ref of review.candidateRefs) if(!exactRecord(run,ref)) throw new Error('Concept review references a missing or stale candidate');
+      for(const ref of review.candidateRefs) if(!candidatePayload(run,ref)) throw new Error('Concept review references a missing or stale candidate');
     }
     if(nodeId==='set-status'&&outcome==='incomplete') {
       const review=latestPayload(run,'review-set','concept_set_review');
@@ -735,18 +729,16 @@ export function createCreativeHostApi({engine,artifactRootForRun,hasImageProvide
       if(node.type==='task') {
         const payloads=attempt.output?.creativeArtifacts??{};
         if(stableJson(state.output?.creativeArtifacts??{})!==stableJson(payloads)) addIssue('node-output-mismatch',`nodeStates.${node.id}.output.creativeArtifacts`,'Operational node output differs from the current attempt payload; downstream routes may read the stale or altered state output.','Restore the node output from its current attempt or rerun the producing node.');
-        const activeArtifacts=state.artifacts??[];
         for(const kind of node.produces??[]) {
-          const artifact=[...activeArtifacts].reverse().find(item=>item.kind===kind);
-          const payload=payloads[kind];
-          const attemptArtifact=[...(attempt.artifacts??[])].reverse().find(item=>item.kind===kind);
-          if(!artifact||!attemptArtifact||artifact.id!==attemptArtifact.id||artifact.version!==attemptArtifact.version||!payload||payload.id!==artifact.id||payload.version!==artifact.version) {
+          const payload = payloads[kind];
+          const current = lineage.latest(node.id, kind);
+          if(!current) {
             addIssue('current-artifact-mismatch',`nodeStates.${node.id}.artifacts.${kind}`,'Current output is missing or does not match the active attempt artifact envelope.','Restore the exact current artifact payload or rerun the producing node.');
-            continue;
           }
+          if(!payload) continue;
           try {
             assertCreativeArtifact(/^concept_image_\d\d$/.test(kind)?'concept_candidate':kind,payload,{ requireContractPins: pinnedVisual(run.graph) });
-            validatedSubjectRefs.push({id:artifact.id,version:artifact.version,kind});
+            if (current && state.output?.creativeArtifacts?.[kind]) validatedSubjectRefs.push({id:refId(payload),version:payload.version,kind});
           } catch(error) { addIssue('artifact-schema-invalid',`nodeStates.${node.id}.attempts.current.output.creativeArtifacts.${kind}`,String(error.message??error),'Repair the payload and submit a new artifact version.'); }
           collectRefs(payload,kind,`nodeStates.${node.id}.output.${kind}`);
         }
