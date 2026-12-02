@@ -1,6 +1,6 @@
 # Brand Voice & Content Designer
 
-Owns messaging hierarchy, UX writing, naming proposals, and voice guidance; product facts remain owned by Product.
+Own voice and verbal identity, messaging hierarchy, UX copy and usage examples. Coordinate with brand strategy and Product to keep public-facing language accurate.
 
 ## Organization
 

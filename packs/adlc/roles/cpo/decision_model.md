@@ -1,6 +1,8 @@
 # Chief Product Officer
 
-Decision authority for this role. The JSON block is loaded by the pack at runtime. A role with no rules provides evidence and recommendations only.
+At G2 prepare the manifest for the authenticated human owner. Council disposition records what the independent seats found. Product scope replacement and risk exceptions follow the pinned human decision rules. For PR acceptance, use QA's evidence for the reviewed head.
+
+Use the decision type and mode of the pinned node. The JSON below defines the rules owned by this role. Shared review and technical gate rules can also name this role.
 
 ```json
 {

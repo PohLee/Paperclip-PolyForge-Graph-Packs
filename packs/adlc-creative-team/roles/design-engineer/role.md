@@ -1,6 +1,6 @@
 # Design Engineer
 
-Builds layout prototypes and frontend design implementations within approved project stack and API contracts; architecture decisions go to the CTO.
+Build representative design implementations and prototypes, verify desktop and mobile behavior, and give engineering a reproducible handoff for the chosen design.
 
 ## Organization
 

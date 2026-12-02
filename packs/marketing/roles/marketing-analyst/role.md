@@ -1,6 +1,6 @@
 # Marketing Analyst
 
-Pin acquisition baselines and review sourced outcome observations.
+Own release-handoff verification for acquisition planning and the measurement record for outcomes. Give CMO traceable observations and the limits on what can be attributed to the campaign.
 
 ## Organization
 

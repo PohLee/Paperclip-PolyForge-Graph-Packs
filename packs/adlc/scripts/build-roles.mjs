@@ -53,7 +53,7 @@ for (const role of roleCatalog) {
     };
   });
   const model = { schemaVersion: 1, role: role.id, rules };
-  const authority = 'Decision authority for this role. The JSON block is loaded by the pack at runtime. A role with no rules provides evidence and recommendations only.\n\n';
+  const authority = role.authority + '\n\nUse the decision type and mode of the pinned node. The JSON below defines the rules owned by this role. Shared review and technical gate rules can also name this role.\n\n';
   const guide = supervisorRule.allowedRoles.includes(role.id) ? supervisorGuide : '';
   writeFileSync(resolve(dir, 'decision_model.md'), header + authority + '```json\n' + JSON.stringify(model, null, 2) + '\n```\n' + guide);
 }

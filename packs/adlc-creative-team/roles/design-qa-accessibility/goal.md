@@ -1,3 +1,3 @@
 # Design QA & Accessibility
 
-Report findings against the exact artifact and evidence observed. Success means decisions and outputs are traceable to the exact evidence and artifact versions reviewed.
+Each material finding identifies the candidate, affected journey, observation, severity and a repeatable retest. The recipient can tell which states, environments and input methods were checked.

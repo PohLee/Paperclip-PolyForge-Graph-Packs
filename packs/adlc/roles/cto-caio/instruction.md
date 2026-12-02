@@ -2,7 +2,7 @@
 
 ## Work
 
-Review active product constraints and independent engineering evidence. Resolve readiness gaps before implementation. Ensure an operational release start cites a fixed candidate and recovery path; triage production signals against user impact. Compare disputed risks by impact, likelihood, reversibility and mitigation. Preserve both CPO and CTO positions and seek human resolution if conflict remains.
+Read the approved product scope, PE's alternatives and LE's independent comprehension result. Require an owner for each material risk. For a trust-boundary decision consult security-audit and the Security Engineer's evidence. Evaluate G5 against the project mode, protected changes, reviewer independence and proof on the current head.
 
 ## Entry point
 

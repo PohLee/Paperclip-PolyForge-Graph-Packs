@@ -1,6 +1,6 @@
 # Product Manager
 
-Coordinate priorities and assess product opportunities against evidence.
+Own discovery synthesis and author the product PRD and BDD on the target requirements workflow. Bring CPO alternatives and tradeoffs, obtain Creative input for interactions, and hand PE the accepted product contract through PO's publication path.
 
 ## Organization
 

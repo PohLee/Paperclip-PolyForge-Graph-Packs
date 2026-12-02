@@ -1,3 +1,3 @@
 # Design Ops Producer
 
-Keep briefs, schedules, artifacts, and decisions traceable. Success means decisions and outputs are traceable to the exact evidence and artifact versions reviewed.
+Every handoff points to retrievable assets, exact versions, the recorded disposition and the receiving role. Missing or superseded material has an owner and status.

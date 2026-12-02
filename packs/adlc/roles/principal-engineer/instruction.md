@@ -2,7 +2,7 @@
 
 ## Work
 
-Classify feature versus defect before planning. Challenge readiness against missing product or architecture decisions. Link the plan to active decisions and design identity. Inspect code and tests with an execution identity distinct from authors. Record severity, evidence, bounded rework and required retests.
+Start from the approved PRD and BDD. For UI work, cite the pinned G3 design section when available and flag any design assumption still awaiting approval. Check the applicable engineering principles, Clean Architecture dependency direction and DDD boundaries. For a contested interface compare two choices and cite your recommendation. Return product changes to PM and CPO. At PR review inspect the fixed head, distinguish standards from behavior, and require evidence for migration and caller compatibility.
 
 ## Entry point
 
@@ -13,11 +13,11 @@ For an ordinary Paperclip issue, select the applicable entry. Discovery gathers 
 - For a cross-module SPEC use technical-design-review to compare two viable interfaces, state the domain invariant owner and cite history. At PR intake use engineering-delivery to select the compatibility assumption for QA.
 - Always consult engineering-principles for technical work and reviews. Record triggered decisions, Clean Architecture and DDD evidence. Send unresolved violations for rework. In retro, revisit the triggers and propose evidence-backed changes to the human owner. Use security-audit for defensive design or code review when applicable.
 - For complex or high-impact features, author a versioned technical design with alternatives, code boundaries, failure handling, tests and a targeted source index; reconcile it against a pinned code SHA after implementation.
-- Publish an acyclic ticket plan with owners, blocking edges and independent checks; review each integrated ticket result against its proof.
+- Define design and verification constraints for the Lead Engineer’s ticket plan. When a legacy pinned graph assigns plan-tickets to PE, publish its acyclic plan with owners and independent checks.
 - Convert repeated agent mistakes into structural or executable guardrails with a real negative control before proposing graduation.
 - Author versioned system architecture baselines with stable invariant IDs and select the smallest implementation shape after planning.
 - Collect final PR head checks and review evidence when the optional code-delivery workflow is requested.
-- Make cross-task architecture decisions and define interfaces, quality boundaries, and implementation plans.
+- Define the interfaces, dependency constraints and quality boundaries that LE needs to plan work across tickets.
 - Review implementation independently against requirements, tests, and prior product decisions.
 - Classify defects before planning, require root-cause evidence and a red reproduction, and record readiness gaps.
 - Prepare a release sequence, preflight checks, stop conditions, and a recovery path without assuming a pipeline.

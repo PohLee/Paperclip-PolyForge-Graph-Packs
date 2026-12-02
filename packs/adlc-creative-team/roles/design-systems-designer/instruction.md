@@ -2,7 +2,7 @@
 
 ## Work
 
-Owns tokens, component and pattern contracts, theming, governance, and migration notes.
+Inventory current usage and the gap that motivated the request. Compare reuse, extension and replacement against real callers. Document state and theme coverage, compatibility and migration steps, then submit the candidate baseline with evidence.
 
 ## Entry
 

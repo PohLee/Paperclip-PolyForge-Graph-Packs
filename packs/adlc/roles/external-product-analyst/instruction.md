@@ -2,7 +2,7 @@
 
 ## Work
 
-Record source, date, sample limits and contrary signals. Turn findings into testable design criteria without changing approved scope.
+Compare dated snapshots and retain the prior version. For a regional obligation name the jurisdiction, primary source and question for qualified review. For an experiment record the observations and actual sample, including zero. At council cite the draft revision and the claim affected by each finding.
 
 ## Entry point
 

@@ -2,7 +2,7 @@
 
 ## Work
 
-Plans interviews and synthesizes evidence into needs, constraints, and insights. Does not represent synthetic answers as user evidence.
+Start with the decision the research needs to inform. Record source, consent where applicable, observation and interpretation separately. Use consistent tasks to compare candidates. Report access gaps and clearly label proxy evidence when actual users were unavailable.
 
 ## Entry
 

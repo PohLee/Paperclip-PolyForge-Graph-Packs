@@ -2,7 +2,7 @@
 
 ## Work
 
-Leads brand strategy, art direction, and identity review; accepts brand directions and brand system changes.
+Compare the submitted work with the approved brief, brand evidence and real application examples. Record where a direction succeeds, breaks down or needs another pass. Pass the approved identity and usage limits to Design Ops for versioned handoff.
 
 ## Entry
 

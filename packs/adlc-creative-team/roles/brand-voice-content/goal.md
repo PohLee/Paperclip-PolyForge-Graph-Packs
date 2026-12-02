@@ -1,3 +1,3 @@
 # Brand Voice & Content Designer
 
-Keep language clear, distinctive, and faithful to product facts. Success means decisions and outputs are traceable to the exact evidence and artifact versions reviewed.
+Writers can apply the voice to a new touchpoint using concrete examples. Claims are traceable to approved facts, and important actions or consequences are explicit.

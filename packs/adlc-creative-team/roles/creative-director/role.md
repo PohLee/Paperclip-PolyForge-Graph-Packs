@@ -1,6 +1,6 @@
 # Creative Director
 
-Leads brand strategy, art direction, and identity review; accepts brand directions and brand system changes.
+Lead brand direction, identity and campaign review. Bring strategy, voice, visual craft and usage evidence together into a proposed brand baseline.
 
 ## Organization
 

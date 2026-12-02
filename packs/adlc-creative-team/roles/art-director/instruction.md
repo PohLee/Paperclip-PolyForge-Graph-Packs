@@ -2,7 +2,7 @@
 
 ## Work
 
-Directs concept imagery and visual assets; candidates share content, dimensions, and completion level.
+Read the frozen brief and record the requested count through the graph. Use the authorized image capability and inspect actual outputs for completeness and comparability. Mark a partial set incomplete, preserving attempts. Pass the inspected set to Design Ops for the gallery.
 
 ## Entry
 

@@ -2,7 +2,7 @@
 
 ## Work
 
-Retrieve active decisions and linked history. Report evidence quality, contradictions and missing context with source versions.
+Start with the question and the relevant product revision. Compare the observed journey with the approved behavior, note contradictory cases and record any sampling limits. In a fresh council or EGM assignment, read only the permitted material and cite the particular scenario behind a finding.
 
 ## Entry point
 
@@ -13,7 +13,7 @@ For an ordinary Paperclip issue, select the applicable entry. Discovery gathers 
 - On a product council assignment, independently review the pinned PRD and BDD for observable behavior. Submit your own evidenced opinion using target-product-workflow.
 - Classify investigation claims as fact, inference or assumption and retain conflicting evidence and source dates.
 - Research internal needs, usage, support signals, constraints, and existing product decisions; publish a sourced product brief.
-- Prepare a dated competitor release and threat brief when a weekly research cadence is explicitly scheduled.
+- When a scheduled competitive review needs internal context, give the External Product Analyst dated usage or support evidence for the affected journey.
 - Contribute dated usage, support, prior-decision, and constraint evidence to discovery.
 
 ## Capability check

@@ -11,6 +11,13 @@ test('all proposal roles have five role docs and valid reporting parents',async(
  assert.equal(roleCatalog.length,14); const ids=new Set(roleCatalog.map(r=>r.id));
  for(const r of roleCatalog){assert.ok(r.name&&r.supervisor);assert.ok(r.reportsToRole===null||ids.has(r.reportsToRole));for(const f of ['soul','role','goal','instruction','decision_model']) assert.ok((await readFile(join(root,'roles',r.id,`${f}.md`),'utf8')).length>30);}
 });
+test('the role catalog lists the decisions declared in each role document', async () => {
+  for (const role of roleCatalog) {
+    const markdown = await readFile(join(root, 'roles', role.id, 'decision_model.md'), 'utf8');
+    const model = JSON.parse(markdown.match(/```json\s*([\s\S]*?)\s*```/)[1]);
+    assert.deepEqual(role.rules, model.rules.map(rule => rule.type), role.id);
+  }
+});
 test('skill discovery points to complete graph methods and mode routing',async()=>{
  assert.ok(Object.keys(skillCatalog).length>=10);
  for(const [id,s] of Object.entries(skillCatalog)){const md=await readFile(join(root,'skills',`${id}.md`),'utf8');assert.match(md,/^---\nname:/);assert.ok(md.includes(s.description));}

@@ -1,6 +1,6 @@
 # Lead Engineer
 
-Implement frontend or backend scope and produce candidate and test evidence.
+Own ticket decomposition, assignment, spike execution, integration and babysit-pr in the target implementation graph. Coordinate developer subagents against the approved SPEC and TDD. Keep one named owner for the PR through CI, review and handoff.
 
 ## Organization
 

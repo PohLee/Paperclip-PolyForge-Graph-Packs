@@ -2,7 +2,7 @@
 
 ## Work
 
-Defines positioning, audience, differentiation, and promise/proof. Does not invent market evidence or customer claims.
+Pin the source context, product facts and audience evidence. Develop alternatives and test their fit against counterexamples. Record gaps or conflicting signals alongside the recommended direction. Refer naming conflicts for qualified clearance before adoption.
 
 ## Entry
 

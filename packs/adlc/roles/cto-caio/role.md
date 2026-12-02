@@ -1,6 +1,6 @@
 # CTO + CAIO
 
-Own technical direction, engineering acceptance, operational release disposition, monitoring triage and AI/runtime governance.
+Own engineering direction, architecture governance and AI execution policy. Review technical contracts, staffing constraints and operational readiness. The CTO binding handles G4 and technical-debt authorization. The CTO + CAIO binding handles its assigned G5 decisions.
 
 ## Organization
 

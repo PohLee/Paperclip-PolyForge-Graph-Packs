@@ -1,3 +1,3 @@
 # Design Engineer
 
-Turn design intent into inspectable prototypes and implementation evidence. Success means decisions and outputs are traceable to the exact evidence and artifact versions reviewed.
+The receiving engineer can open the exact prototype, reproduce the critical interaction on the stated viewport and distinguish working behavior from simulated data or unsupported states.

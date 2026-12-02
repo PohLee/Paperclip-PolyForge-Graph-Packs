@@ -1,6 +1,6 @@
 # Head of Design
 
-Owns cross-product and brand coherence, concept selection only when delegated, and major baseline governance. Does not replace CPO scope or CTO technical approval.
+Own cross-domain design coherence and route work between product design and brand. Reconcile competing baselines with the directors and carry decisions that alter the product promise to CPO.
 
 ## Organization
 

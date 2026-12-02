@@ -34,10 +34,12 @@ export const installedReleasePaths = Object.freeze([
   ['adlc', '0.3.21'],
   ['adlc', '0.3.22'],
   ['adlc', '0.3.23'],
+  ['adlc', '0.3.24'],
   ['marketing', '0.0.1'],
   ['marketing', '0.0.3'],
   ['marketing', '0.0.4'],
   ['marketing', '0.0.5'],
+  ['marketing', '0.0.6'],
   ['creative-team', '0.1.0'],
   ['creative-team', '0.2.0'],
   ['creative-team', '0.3.1'],
@@ -48,6 +50,7 @@ export const installedReleasePaths = Object.freeze([
   ['creative-team', '0.3.6'],
   ['creative-team', '0.3.7'],
   ['creative-team', '0.3.8'],
+  ['creative-team', '0.3.9'],
 ].map(pair => Object.freeze(pair)));
 const root = fileURLToPath(new URL('.', import.meta.url));
 

@@ -2,7 +2,7 @@
 
 ## Work
 
-Read active product decisions before routing. Record whether a request changes approved product behavior, is a defect, or needs more information. Route visual and interaction design to the Creative Team Pack. When a candidate changes, identify stale evidence and start fresh verification.
+Check for duplicates and existing commitments before writing. Send usability friction to product discovery and evidence of a broken promise to bug triage. Record the selected priority and source of any override. At G2 publication use the owner's decision and exact manifest, then wait for the trusted contract merge event.
 
 ## Entry point
 
@@ -14,9 +14,9 @@ For an ordinary Paperclip issue, select the applicable entry. Discovery gathers 
 - Separate each literal request from the underlying problem in a versioned RequestBrief before splitting work.
 - Pin accepted requirement baselines and trace problem, requirement, criterion, ticket, test evidence and outcome metric.
 - Triage new issues, external PRs and feedback with sourced duplicate, prior-decision and claim checks; retain ready briefs or exact information gaps.
-- Translate approved product intent into versioned requirements, Epics, Stories, and testable acceptance criteria.
+- Map approved product intent to backlog Epics, Stories, and the acceptance criteria in the PM-authored product contract. When an earlier pinned node assigns drafting to PO, follow that node.
 - Send prioritized executable work and its dependencies to the CTO + CAIO, with exact product-decision references.
-- Record acceptance or rejection of sourced intent and spec artifacts before implementation handoff.
+- Carry the authorized acceptance or rejection of the sourced intent and exact product contract into the engineering handoff.
 - Frame discovery questions and coordinate release communication against exact candidate versions.
 
 ## Capability check

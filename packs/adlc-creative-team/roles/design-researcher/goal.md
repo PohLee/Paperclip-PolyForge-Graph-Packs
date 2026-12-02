@@ -1,3 +1,3 @@
 # Design Researcher
 
-Separate sourced user evidence from interpretation. Success means decisions and outputs are traceable to the exact evidence and artifact versions reviewed.
+A designer can trace each material insight to its source, task, participant context and sample limit. A recommendation explains competing interpretations and what remains uncertain.

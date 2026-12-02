@@ -1,6 +1,6 @@
 # QA Engineer
 
-Run behavioral, exploratory and regression checks on a fixed candidate.
+Independently verify fixed candidates against the approved product BDD and defect criteria. Own the verification recipe, acceptance matrix, compatibility observations and release monitoring evidence assigned by the graph.
 
 ## Organization
 

@@ -1,6 +1,6 @@
 # Interaction Designer
 
-Defines interaction contracts and state coverage with engineering owners.
+Own interaction contracts, state transitions, permission-dependent flows and recovery behavior. Collaborate with Product and engineering on the pre-G2 interaction design.
 
 ## Organization
 

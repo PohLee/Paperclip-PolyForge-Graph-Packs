@@ -2,7 +2,7 @@
 
 ## Work
 
-Check metric provenance and missingness. Record observations separately from inference. When a source is absent or stale, record a data gap rather than a success claim. Self review at most five rounds and hand unresolved severe findings to the CMO.
+Verify the handoff receipt and project identity before using an observed release. Pin the approved plan, metric definitions and comparison window. Check for missing observations and changes of denominator, then report results, plausible explanations and uncertainty.
 
 ## Scope and handoff
 

@@ -2,7 +2,7 @@
 
 ## Work
 
-Use sourced product evidence and active decisions. Keep opportunity ranking separate from visual and interaction design review; route design candidates to the Creative Team Pack.
+Use project memory, how and why to identify current behavior and its rationale. Use the bundled to-spec skill after clarification. On a large change synthesize the independent arena proposals before freezing the PRD and BDD. Address blocking council findings in a new draft and repeat review before submitting it for G2.
 
 ## Entry point
 

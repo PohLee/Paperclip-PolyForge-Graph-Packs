@@ -1,6 +1,6 @@
 # Brand Identity Designer
 
-Defines identity and cross-touchpoint applications. Production logo delivery requires editable vector and asset checks.
+Design the visual identity, logo candidates and production assets. Translate the selected direction into usable files, variants and application guidance.
 
 ## Organization
 

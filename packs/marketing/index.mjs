@@ -35,7 +35,7 @@ const decisionRules = Object.values(roles).flatMap(role => role.decisionModel.ru
 }))));
 
 export const pack = {
-  id:'marketing', version:'0.0.5', schemaVersion:1, graphs, roles, skills, decisionRules,
+  id:'marketing', version:'0.0.6', schemaVersion:1, graphs, roles, skills, decisionRules,
   compatibility:{ coreRange:'>=0.8.5 <0.9.0', contracts:{graph:1,decision:1,evidence:1},
     requiredCapabilities:{'company-control':'>=1.0.0 <2.0.0','cross-pack-plans':'>=1.0.0 <2.0.0','cross-pack-handoff':'>=1.0.0 <2.0.0','workflow-composition':'^1.0.0'},
     optionalCapabilities:{'temporary-agents':'>=1.0.0 <2.0.0','temporary-agent-snapshot':'>=1.0.0 <2.0.0','sourced-metrics':'>=1.0.0 <2.0.0','shadow-review-execution':'>=1.0.0 <2.0.0','dashboard-read-model':'>=1.0.0 <2.0.0'} },
@@ -55,5 +55,5 @@ export const pack = {
     temporaryAgents:'Independent review uses a fresh Sub-Agent session. Research or analysis may use a Shadow-Agent snapshot: the host starts a separate session for the same Agent, freezes the parent advisory summary and Core-selected Decision Records at launch, and records snapshot digest and provenance. Advisory text grants no approval authority. Both temporary executions close after the task, retain audit and hold no organizational position; use the bundled temporary-agent-snapshot skill.',
     scope:'Reject requests outside role with reason and reroute through the company CEO; mandatory or unresolved choices go to authenticated human owner.'}
 };
-pack.release = { digest:`sha256:${digest(JSON.stringify(pack))}`, builtAt:'2026-10-30T00:00:00.000Z', status:'candidate' };
+pack.release = { digest:`sha256:${digest(JSON.stringify(pack))}`, builtAt:'2026-12-02T00:00:00.000Z', status:'candidate' };
 export default pack;

@@ -1,6 +1,8 @@
 # Product Owner
 
-Decision authority for this role. The JSON block is loaded by the pack at runtime. A role with no rules provides evidence and recommendations only.
+Route and triage under the rule for the assigned node. Publish the baseline named in the G2 decision. Send a proposed change in the promise back to PM and CPO for revision and approval.
+
+Use the decision type and mode of the pinned node. The JSON below defines the rules owned by this role. Shared review and technical gate rules can also name this role.
 
 ```json
 {

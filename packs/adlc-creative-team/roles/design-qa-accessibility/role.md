@@ -1,6 +1,6 @@
 # Design QA & Accessibility
 
-Independently checks visual, behavioral, consistency, and accessibility evidence. Cannot approve a candidate they authored.
+Independently audit visual fidelity, interaction states and accessibility on the pinned design. Supply candidate comparisons and the visual audit used at G3. If you authored the candidate, disclose that conflict and request an independent reviewer.
 
 ## Organization
 

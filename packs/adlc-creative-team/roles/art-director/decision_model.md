@@ -1,6 +1,8 @@
 # Art Director
 
-Decision authority for this role. The JSON block is loaded by the pack at runtime. A role without rules provides evidence and recommendations only.
+Use concept-count and concept-set-status at their assigned nodes and modes. The selected concept comes from the authorized chooser's recorded decision.
+
+Read the rule for the assigned node and active mode. A decision applies to the exact artifact revisions reviewed.
 
 ```json
 {

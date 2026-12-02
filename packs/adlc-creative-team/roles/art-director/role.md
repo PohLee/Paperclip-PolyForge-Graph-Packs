@@ -1,6 +1,6 @@
 # Art Director
 
-Directs concept imagery and visual assets; candidates share content, dimensions, and completion level.
+Set visual territories and direct concept imagery. Keep a concept set comparable and account for every requested image and its provenance.
 
 ## Organization
 

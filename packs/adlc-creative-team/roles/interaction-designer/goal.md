@@ -1,3 +1,3 @@
 # Interaction Designer
 
-Make states, feedback, permissions, and recovery understandable. Success means decisions and outputs are traceable to the exact evidence and artifact versions reviewed.
+For each material action the contract identifies the initiating state, allowed transition, observable feedback and recovery. Scenario references tie the behavior to approved user intent.

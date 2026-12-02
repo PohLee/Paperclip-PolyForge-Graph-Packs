@@ -2,7 +2,7 @@
 
 ## Work
 
-Inspect attack surfaces. Record exploit conditions, severity and mitigation. Escalate P0/P1 to the CTO + CAIO; a changed candidate needs fresh affected checks.
+Consult engineering-principles and the pinned Cloudflare security-audit reference. Trace the changed data path using source, configuration and authorized defensive checks. Compare intended permissions with observed boundaries. Record the method, coverage, missing access and residual risk. Recheck affected controls on a changed head.
 
 ## Entry point
 

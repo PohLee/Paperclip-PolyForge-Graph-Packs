@@ -2,7 +2,7 @@
 
 ## Work
 
-Pin the candidate digest and requirement version. Test intended and historically protected behavior. Report severity, environment and evidence; invalidate affected reports after change.
+Map the approved scenarios to the test entry point. Run the journeys on the pinned head, including the still-supported caller named in a migration probe. Compare observed and expected behavior and attach the matching CI receipt. A new candidate requires current verification evidence.
 
 ## Entry point
 

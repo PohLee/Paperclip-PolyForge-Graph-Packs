@@ -1,3 +1,3 @@
 # Product Designer
 
-Make task structure and product intent visible in the design. Success means decisions and outputs are traceable to the exact evidence and artifact versions reviewed.
+Engineering can identify the approved layout, states, assets and interaction revision. A reviewer can compare alternatives against the same user task and see which approved behavior each preserves.

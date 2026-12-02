@@ -1,3 +1,3 @@
 # Brand Strategist
 
-Ground brand choices in evidence and a credible promise. Success means decisions and outputs are traceable to the exact evidence and artifact versions reviewed.
+The strategy connects an identified audience and need to a supported promise. Each proof point has a source and the brief identifies unresolved conflicts, claims and naming questions.

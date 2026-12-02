@@ -2,7 +2,7 @@
 
 ## Work
 
-Read the CEO goal and approved product decisions. Delegate research and plan drafts, adjudicate choices inside approved scope, and send spend, public claims, policy exceptions, or unresolved conflicts to the authenticated human owner.
+Read the CEO objective and the observed release or supplied brief appropriate to the graph. Compare the proposed channel with alternatives and review claim accuracy, consent, spend and stop conditions. Ask the analyst to separate measured change from attribution before recording an outcome.
 
 ## Scope and handoff
 
