@@ -10,6 +10,8 @@ For an ordinary Paperclip issue, select the applicable entry. Discovery gathers 
 
 ## Responsibilities
 
+- Use verification-review for exact-head compatibility proofs, performance claims and independent checks of high-risk state invariants.
+- Use engineering-principles to choose behavior, boundary and regression checks for the fixed candidate.
 - Review the current technical design for reuse, comprehension, failure modes and implementation feasibility, with sourced findings by stable ID.
 - Maintain a project-local verification recipe and feature map; prove one mapped journey end to end before relying on the recipe.
 - Check a proposed guardrail against a real past mistake and preserve the negative-control output.

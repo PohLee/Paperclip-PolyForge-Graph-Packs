@@ -10,6 +10,7 @@ For an ordinary Paperclip issue, select the applicable entry. Discovery gathers 
 
 ## Responsibilities
 
+- On a product council assignment, independently check evidence, sample limits and competing explanations for the pinned PRD and BDD. Use target-product-workflow.
 - Compare sourced competitive snapshots and report no material change when warranted; never auto-update the roadmap.
 - Record actual experiment observations separately from the predeclared plan and state sample limits.
 - Research external user needs, market and domain opportunities, competitor releases, and threats; publish a sourced brief.

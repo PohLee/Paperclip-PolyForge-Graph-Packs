@@ -13,7 +13,7 @@ test('collection exports independent Pack releases and keeps ADLC default', asyn
   assert.equal(pack, adlcPack);
   assert.deepEqual(Object.keys(packCatalog), ['adlc','marketing','creative-team']);
   assert.equal(packCatalog['creative-team'], creativeTeamPack);
-  assert.deepEqual(packs.map(item => `${item.id}@${item.version}`), ['adlc@0.3.21','marketing@0.0.5','creative-team@0.3.8']);
+  assert.deepEqual(packs.map(item => `${item.id}@${item.version}`), ['adlc@0.3.23','marketing@0.0.5','creative-team@0.3.8']);
   const engine = new GraphEngine();
   for (const item of packs) {
     assert.deepEqual(item.compatibility.contracts, CORE_RUNTIME.contracts);
@@ -22,7 +22,7 @@ test('collection exports independent Pack releases and keeps ADLC default', asyn
     await engine.registerPack(item);
   }
   for (const item of [adlcPack, marketingPack]) {
-    assert.equal(item.compatibility.coreRange, '>=0.8.5 <0.9.0');
+    assert.equal(item.compatibility.coreRange, item === adlcPack ? '>=0.8.12 <0.9.0' : '>=0.8.5 <0.9.0');
     assert.equal(item.compatibility.optionalCapabilities['temporary-agent-snapshot'], '>=1.0.0 <2.0.0');
     assert.match(item.skills['temporary-agent-snapshot'].content, /"operation": "open-temporary-agent"/);
     assert.match(item.skills['temporary-agent-snapshot'].content, /"mode": "snapshot"/);

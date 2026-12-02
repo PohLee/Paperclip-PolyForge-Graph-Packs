@@ -1,5 +1,17 @@
 # Engineering delivery
 
+## Lead Engineer PR handoff and takeover
+
+Use tstack file-pr and babysit-pr when the integrated candidate becomes a PR. Cite purpose, approved contracts, head SHA, before/after proof, remaining gaps and exact check names. Lead is the single owner of the project's authorized PR watcher. On a CI or review event, deduplicate by PR, head and event identity, then record the result or reason it still needs work. Attribute agent-authored comments when the project authorizes posting. For a takeover, read the open threads, current checks, contributor changes and approved scope before acting. Release the old watcher on handoff. If the host cannot read the private PR, record the blocked observation. Publish the latest head, CI and comment dispositions for PE.
+
+At modernize, recover the original intent from the issue and PR history, read the actual target branch and merge base, and inspect subsequent changes that could supersede the work. In verification 0.1.11 include headSha, baseBranch, baseSha, mergeBaseSha, intent, rationale, evidenceRefs and outcome in modernize_report. Choose MODERNIZE for a current, eligible candidate, REWORK for an update or unresolved need, or CLOSE with evidence that the work was superseded. A changed head starts a fresh assurance run. Changes to product behavior return to PM.
+
+At integrate-candidate in implementation 0.1.11 add `handoff` to implementation_pr. Include headSha, ownerAgentId (the submitting Lead), ciStatus, ciEvidence, outstanding (an array), and watchStatus (watching, handed-off or blocked). Give the existing watcherRef for a bound or transferred watcher, or the blocker when unavailable. Record events with source-qualified id, headSha, disposition and evidenceRef. Reuse the existing subscription for the same PR and process each event identity once. For a new head, archive the previous observations and produce current evidence.
+
+For cross-caller, persisted-data and migration changes declare `riskProbe: {applicable: true, assumption, caller, expected, checkName}` in that report. Name the still-supported caller and the predeclared check that would fail if the assumption were wrong. For a bounded change give `{applicable: false, reason}`. During PE review, use Matt code-review's standards and spec axes in `pr_reviews.assessments`. Both `standards` and `spec` carry a conclusion and evidenceRefs to the repository rule or approved behavior. Keep finding IDs across sol-loop style follow-ups and record what changed, proof of closure and remaining disagreement. Security submits its independent findings and QA verifies the tested head.
+
+## Implementation planning and readiness
+
 Use for implementation planning, frontend or backend execution, architecture review, or engineering acceptance.
 
 Read architecture_context and its accepted baseline or reviewed non-applicability rationale. Cite affected invariant IDs and proof in the plan. After planning, record the smallest suitable implementation-shape: backend, frontend, fullstack or parallel. Integrate active branches into one versioned implementation_candidate before independent review. Use the host check runner when configured and preserve its logs.

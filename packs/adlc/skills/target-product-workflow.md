@@ -6,6 +6,18 @@ Route research through autonomous-investigation when evidence is insufficient. C
 
 Small-scope spec template applies if at most one module changes, with no new entity, migration or UI component, and the change is reversible. Use sections for problem, users, outcome and metric, scope, non-goals, requirements, state and interaction, Assumptions, and stable BDD scenario IDs. For large scope, have two vendor-distinct candidates draft independently, then a third-vendor judge compare them against a 3-6 item rubric. PM owns the final draft.
 
+## Evidence and council for requirements-baseline 0.1.4
+
+Use pstack how to observe the affected behavior in the current application, tests or source. Use why to trace protected behavior to its introducing PR, commit, ADR or product decision. Mark inference and missing history. For a new feature cite discovery evidence and state the untested assumptions. When a technical choice affects the user experience, ask PE to compare the feasible options before PM settles the observable commitment. For an epic spanning sessions, use Matt wayfinder to track each unresolved decision with its owner, dependencies, evidence and outcome; link resolved decisions to the PRD.
+
+After discovery and Grill, use Matt to-spec to synthesize confirmed material. Write the user problem, outcome, non-goals, observable stories and acceptance scenarios using the domain glossary. Apply technical-writing to both documents. Use the same term for the same behavior, give each BDD scenario a stable ID and describe an observable result. PE owns the technical test seams at G4.
+
+PM submits the usual requirements draft and a versioned `product_spec_basis`. Set `changeType` to `existing` or `new`, cite `sourceRefs`, and record `behaviors`. Each row has `commitment`, `bddIds`, `rationale` and `rationaleStatus` (documented, inferred or unknown). Cite `rationaleRefs` for documented reasons and inferences. For existing behavior also give `currentBehavior` and `observationRefs`. Pin the exact issue document `deliverables` as key, revisionId and SHA-256 digest, including the applicable Creative handoff.
+
+The product council runs on the PM's completed PRD and BDD for every scope. PO reviews user value, the internal analyst reviews observable behavior and the external analyst challenges assumptions and evidence. Each reads the same frozen revisions independently. Each submits its own uniquely identified `product_council_opinion` with `basisRef: {id, version}`, exact `deliverables`, `verdict` (pass or rework), `rationale`, `evidenceRefs` and `findings`. Give each finding an id, severity (blocking or advisory), finding and sourceRef. A blocking finding requires rework. The host binds vendor, model, agent and execution. Missing seats or execution provenance leave the review incomplete.
+
+CPO routes all three passing opinions to EGM. A blocking opinion sends the complete packet back to PM. On a revised draft all three seats review the new revision. EGM records findings against the unchanged candidate; requested edits return through the G2 rework path. CPO includes all three councilRefs (nodeId, id, version) in the approval manifest. Human G2 approval and the contract publication receipt retain their existing authority.
+
 EGM uses feature scope. PM authors with Project Memory. Goldfish reviews in a fresh context from a different vendor and reads only PRD, BDD, interactions, glossary, related decisions and backlog report.
 
 | Dimension | Small | Large |

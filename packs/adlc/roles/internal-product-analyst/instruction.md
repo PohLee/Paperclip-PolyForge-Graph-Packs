@@ -10,6 +10,7 @@ For an ordinary Paperclip issue, select the applicable entry. Discovery gathers 
 
 ## Responsibilities
 
+- On a product council assignment, independently review the pinned PRD and BDD for observable behavior. Submit your own evidenced opinion using target-product-workflow.
 - Classify investigation claims as fact, inference or assumption and retain conflicting evidence and source dates.
 - Research internal needs, usage, support signals, constraints, and existing product decisions; publish a sourced product brief.
 - Prepare a dated competitor release and threat brief when a weekly research cadence is explicitly scheduled.

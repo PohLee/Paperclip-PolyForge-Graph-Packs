@@ -178,6 +178,47 @@ Decision authority for this role. The JSON block is loaded by the pack at runtim
       }
     },
     {
+      "type": "product-council-disposition",
+      "requiredEvidence": [
+        "product_council_opinion"
+      ],
+      "modes": {
+        "manual": {
+          "allowedRoles": [
+            "cpo"
+          ],
+          "allowedKinds": [
+            "agent"
+          ],
+          "requiresHuman": false,
+          "continueWhen": "A durable Decision Record has been written and all required evidence points to the artifact version examined.",
+          "escalateWhen": "Required evidence is missing, P0/P1 risk is unresolved without permitted acceptance, or actor authority is insufficient."
+        },
+        "assisted": {
+          "allowedRoles": [
+            "cpo"
+          ],
+          "allowedKinds": [
+            "agent"
+          ],
+          "requiresHuman": false,
+          "continueWhen": "A durable Decision Record has been written and all required evidence points to the artifact version examined.",
+          "escalateWhen": "Required evidence is missing, P0/P1 risk is unresolved without permitted acceptance, or actor authority is insufficient."
+        },
+        "autonomous": {
+          "allowedRoles": [
+            "cpo"
+          ],
+          "allowedKinds": [
+            "agent"
+          ],
+          "requiresHuman": false,
+          "continueWhen": "A durable Decision Record has been written and all required evidence points to the artifact version examined.",
+          "escalateWhen": "Required evidence is missing, P0/P1 risk is unresolved without permitted acceptance, or actor authority is insufficient."
+        }
+      }
+    },
+    {
       "type": "requirements-acceptance",
       "requiredEvidence": [
         "requirements_draft",
