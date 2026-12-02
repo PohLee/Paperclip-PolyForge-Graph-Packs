@@ -545,6 +545,17 @@ export function resolveSeatOrder(layers) {
   return resolved;
 }
 
+// Legacy generic QA takes a candidate. PR assurance takes a repository and exact head.
+export function targetEntryVersion(pack, graphId, input) {
+  if (pack.id !== 'adlc') return undefined;
+  let version;
+  if (graphId === 'requirements-baseline') version = '0.1.4';
+  if (graphId === 'technical-design' && input?.contract_pins) version = input.architecture_authorization ? '0.1.8' : '0.1.7';
+  if (graphId === 'implementation' && input?.contract_merge_receipt) version = '0.1.11';
+  if (graphId === 'verification' && input?.pr_head) version = '0.1.11';
+  return pack.graphs.some(graph => graph.id === graphId && graph.version === version) ? version : undefined;
+}
+
 export function checkSeatConstraints(assignments, declaration) {
   validateSeatDeclaration(declaration);
   const byName = new Map();

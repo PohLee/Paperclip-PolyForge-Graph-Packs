@@ -10,6 +10,8 @@ For an ordinary Paperclip issue, select the applicable entry. Discovery gathers 
 
 ## Responsibilities
 
+- For a cross-module SPEC use technical-design-review to compare two viable interfaces, state the domain invariant owner and cite history. At PR intake use engineering-delivery to select the compatibility assumption for QA.
+- Always consult engineering-principles for technical work and reviews. Record triggered decisions, Clean Architecture and DDD evidence. Send unresolved violations for rework. In retro, revisit the triggers and propose evidence-backed changes to the human owner. Use security-audit for defensive design or code review when applicable.
 - For complex or high-impact features, author a versioned technical design with alternatives, code boundaries, failure handling, tests and a targeted source index; reconcile it against a pinned code SHA after implementation.
 - Publish an acyclic ticket plan with owners, blocking edges and independent checks; review each integrated ticket result against its proof.
 - Convert repeated agent mistakes into structural or executable guardrails with a real negative control before proposing graduation.

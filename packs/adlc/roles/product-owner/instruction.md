@@ -10,6 +10,7 @@ For an ordinary Paperclip issue, select the applicable entry. Discovery gathers 
 
 ## Responsibilities
 
+- On a product council assignment, independently review user value, protected behavior and scope against the pinned PRD and BDD. Use target-product-workflow.
 - Separate each literal request from the underlying problem in a versioned RequestBrief before splitting work.
 - Pin accepted requirement baselines and trace problem, requirement, criterion, ticket, test evidence and outcome metric.
 - Triage new issues, external PRs and feedback with sourced duplicate, prior-decision and claim checks; retain ready briefs or exact information gaps.

@@ -87,7 +87,7 @@ const outcomeRecord = outcomes => payload => {
 };
 
 export const correctLadder = Object.freeze(['architecture', 'types', 'lint', 'tests', 'docs-and-agent-rules']);
-export const governanceScopes = Object.freeze(['graph', 'role', 'model-routing']);
+export const governanceScopes = Object.freeze(['graph', 'role', 'model-routing', 'engineering-principle']);
 const nonemptyList = values => Array.isArray(values) && values.length > 0 && values.every(nonempty);
 
 export const technicalValidators = {
@@ -119,7 +119,8 @@ export const technicalValidators = {
   retro_report: payload => {
     assert(nonempty(payload?.summary) && Array.isArray(payload.corrections) &&
       payload.corrections.every(item => nonempty(item?.id) &&
-        ['ordinary', ...governanceScopes].includes(item.scope) && correctLadder.includes(item.ladder) &&
+        ['ordinary', ...governanceScopes].includes(item.scope) &&
+        (item.scope === 'engineering-principle' || correctLadder.includes(item.ladder)) &&
         nonempty(item.proposal)) &&
       new Set(payload.corrections.map(item => item.id)).size === payload.corrections.length,
     'Retro report requires uniquely identified, scoped corrections');
@@ -226,14 +227,86 @@ export const technicalValidators = {
   implementation_merge_observation: payload => payload,
 };
 
-export function assertVerificationRoute(manifest, outcome, exception = false) {
+export function checkModernizeBasis(report, headSha, currentBase) {
+  assert(report.headSha === headSha && sha(report.baseSha) && sha(report.mergeBaseSha) && nonempty(report.baseBranch) &&
+    nonempty(report.intent) && nonempty(report.rationale) && nonemptyList(report.evidenceRefs),
+    'Modernize must cite original intent, target, merge base, exact head and disposition evidence');
+  if (currentBase) assert(report.outcome === 'MODERNIZE' && report.baseBranch === currentBase.baseRef &&
+    report.baseSha === currentBase.baseSha && report.mergeBaseSha === currentBase.baseSha,
+    'PR target or merge base changed after modernize; restart assurance');
+  const probe = report.riskProbe;
+  assert(typeof probe?.applicable === 'boolean' && (probe.applicable
+    ? [probe.assumption, probe.caller, probe.expected, probe.checkName].every(nonempty) : nonempty(probe.reason)),
+    'Declare a falsifiable compatibility assumption and caller or explain non-applicability');
+}
+
+export function checkCompatibilityProof(manifest, modernize) {
+  assert(modernize && modernize.headSha === manifest.checkoutSha, 'Modernize and QA need the same head');
+  const proof = manifest.compatibilityProof;
+  if (!modernize.riskProbe.applicable) {
+    assert(proof === undefined, 'Compatibility proof requires a declared assumption');
+    return;
+  }
+  assert(proof?.planRef?.id === modernize.id && proof.planRef.version === modernize.version &&
+    proof.headSha === manifest.checkoutSha && ['pass', 'fail', 'unverified'].includes(proof.result) &&
+    nonempty(proof.callerVersion) && nonempty(proof.procedure) && nonempty(proof.observed) &&
+    (proof.result === 'unverified' ? nonempty(proof.reason) :
+      nonempty(proof.environment) && nonempty(proof.receiptRef) && proof.checkName === modernize.riskProbe.checkName),
+    'Compatibility proof requires a current plan, caller version, procedure, observation and execution receipt or unverified reason');
+}
+
+export function checkReviewAxes(report) {
+  for (const axis of ['standards', 'spec']) {
+    const record = report.assessments?.[axis];
+    assert(nonempty(record?.conclusion) && nonemptyList(record.evidenceRefs),
+      'Record separate standards and spec assessments with evidence');
+  }
+}
+
+export function checkDesignBasis(specs) {
+  for (const spec of specs) {
+    const basis = spec.designBasis;
+    assert(typeof basis?.crossBoundary === 'boolean' && nonempty(basis.boundary) && nonempty(basis.sourceRef),
+      'Each SPEC must identify the current boundary and its source');
+    if (!basis.crossBoundary) continue;
+    const options = basis.alternatives;
+    assert(spec.invariantIds.length && [basis.callingPath, basis.stateOwner, basis.history, basis.historyRef].every(nonempty) &&
+      Array.isArray(options) && options.length >= 2 && options.every(o => nonempty(o?.shape) && nonempty(o.tradeoff)) &&
+      new Set(options.map(o => o.shape)).size === options.length && options.some(o => o.shape === basis.selected),
+      'Cross-boundary SPEC needs an invariant, sourced path, history search, state owner and distinct interface alternatives');
+  }
+}
+
+export function checkDesignReadback(egm, specs) {
+  if (!egm.passed) return;
+  const affected = specs.filter(spec => spec.designBasis.crossBoundary);
+  const rows = egm.readbacks ?? [];
+  assert(Array.isArray(rows) && rows.length === affected.length && affected.every(spec => rows.some(row =>
+    row.specId === spec.id && spec.invariantIds.includes(row.invariantId) &&
+    [row.callingPath, row.stateOwner, row.check, row.sourceRef].every(nonempty))),
+    'LE must independently restate the calling path, ownership and invariant check for each affected SPEC');
+}
+
+export function checkLeadHandoff(pr, actorId) {
+  const h = pr.handoff;
+  assert(h?.headSha === pr.headSha && h.ownerAgentId === actorId && nonempty(h.ciStatus) && nonempty(h.ciEvidence) &&
+    ['watching', 'handed-off', 'blocked'].includes(h.watchStatus) &&
+    (h.watchStatus === 'blocked' ? nonempty(h.blocker) : nonempty(h.watcherRef)) &&
+    Array.isArray(h.outstanding) && h.outstanding.every(nonempty), 'PR handoff requires the owning LE, exact head, CI and watcher evidence');
+  assert(Array.isArray(h.events) && h.events.every(e => nonempty(e?.id) && nonempty(e.disposition) && nonempty(e.evidenceRef) && e.headSha === pr.headSha) &&
+    new Set(h.events.map(e => e.id)).size === h.events.length, 'Track each PR event once on its observed head');
+}
+
+export function assertVerificationRoute(manifest, outcome, exception = false, checkCompatibility = false) {
   const { status, gaps } = judgeVerificationManifest(manifest);
   // A reported failure remains blocking even when it lacks evidence.
-  const failed = status === 'fail' || manifest.results.some(row => row.result === 'fail');
+  const proof = checkCompatibility && manifest.compatibilityProof;
+  const failed = proof?.result === 'fail' || status === 'fail' || manifest.results.some(row => row.result === 'fail');
+  const unverified = gaps.length > 0 || proof?.result === 'unverified';
   if (exception) {
-    assert(outcome !== 'accept' || (!failed && gaps.length > 0), 'Human exception requires unverified gaps and zero failures');
+    assert(outcome !== 'accept' || (!failed && unverified), 'Human exception requires unverified gaps and zero failures');
   } else {
-    assert(outcome === 'rework' || (!failed && (outcome === 'accept' ? status === 'pass' : gaps.length > 0)),
+    assert(outcome === 'rework' || (!failed && (outcome === 'accept' ? status === 'pass' && !unverified : unverified)),
       'Verification failures require rework and unverified gaps require a human exception');
   }
 }

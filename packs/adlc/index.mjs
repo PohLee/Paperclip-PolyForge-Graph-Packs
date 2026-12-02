@@ -39,9 +39,12 @@ for (const role of ['cpo', 'internal-product-analyst', 'external-product-analyst
 for (const role of ['cpo', 'external-product-analyst', 'product-manager']) roleSkills[role].push('epic-hypothesis-probe', 'competitive-intel-watch');
 for (const role of ['cpo', 'product-manager']) roleSkills[role].push('feature-investment-advisor');
 for (const role of ['product-owner', 'cpo', 'product-manager']) roleSkills[role].push('backlog-github-projects', 'backlog-jira', 'target-product-workflow');
-roleSkills['internal-product-analyst'].push('target-product-workflow');
+for (const role of ['internal-product-analyst', 'external-product-analyst']) roleSkills[role].push('target-product-workflow');
+roleSkills['product-manager'].push('to-spec');
 for (const role of ['cto-caio', 'principal-engineer']) roleSkills[role].push('backlog-github-projects', 'backlog-jira');
-for (const skillsForRole of Object.values(roleSkills)) skillsForRole.push('temporary-agent-snapshot');
+for (const role of ['cto-caio', 'principal-engineer', 'lead-engineer', 'qa-engineer', 'security-engineer']) roleSkills[role].push('engineering-principles');
+for (const role of ['cto-caio', 'principal-engineer', 'security-engineer']) roleSkills[role].push('security-audit');
+for (const skillsForRole of Object.values(roleSkills)) skillsForRole.push('technical-writing', 'temporary-agent-snapshot');
 const skillIds = [...new Set(Object.values(roleSkills).flat())];
 if (skillIds.length !== Object.keys(skillCatalog).length || skillIds.some(id => !skillCatalog[id])) {
   throw new Error('Every assigned ADLC skill needs discovery metadata');
@@ -68,7 +71,7 @@ function loadRole(spec) {
 }
 
 const roles = Object.fromEntries(roleCatalog.map(spec => [spec.id, loadRole(spec)]));
-const packVersion = '0.3.21';
+const packVersion = '0.3.23';
 const graphs = [lifecycleGraphs[0], lifecycleGraphs[1], ...engineeringGraphs, ...lifecycleGraphs.slice(2), ...architectureDeliveryGraphs, ...designAssuranceGraphs, ...workflowCompositionGraphs, ...targetWorkflowGraphs, ...targetTechnicalGraphs];
 const operatingPolicies = readText(resolve(root, 'OPERATING_POLICIES.md'));
 const evidenceContracts = readText(resolve(root, 'docs/EVIDENCE_CONTRACTS.md'));
@@ -84,7 +87,7 @@ const decisionRules = Object.values(roles).flatMap(role => role.decisionModel.ru
 export const pack = {
   id: 'adlc', version: packVersion, schemaVersion: 1,
   compatibility: {
-    coreRange: '>=0.8.5 <0.9.0',
+    coreRange: '>=0.8.12 <0.9.0',
     contracts: { graph: 1, decision: 1, evidence: 1 },
     requiredCapabilities: { 'company-control': '>=1.0.0 <2.0.0', 'cross-pack-plans': '>=1.0.0 <2.0.0', 'cross-pack-handoff': '>=1.0.0 <2.0.0', 'workflow-composition': '^1.0.0' },
     optionalCapabilities: { 'temporary-agents': '>=1.0.0 <2.0.0', 'temporary-agent-snapshot': '>=1.0.0 <2.0.0', 'shadow-review-execution': '>=1.0.0 <2.0.0', 'verified-release-event': '>=1.0.0 <2.0.0', 'dashboard-read-model': '>=1.0.0 <2.0.0' }
@@ -161,7 +164,8 @@ export const pack = {
   },
   optionalExternalMethods: {
     'lead-engineer': ['Prime Agent, OpenCode, or Codex subagent runtimes only when installed and authorized by the host'],
-    'security-engineer': ['security_review_verify, Cloudflare, or security-audit-skill only when installed and authorized by the host']
+    ...Object.fromEntries(['cto', 'cto-caio', 'principal-engineer'].map(role => [role, ['Cloudflare security-audit for authorized defensive source review']])),
+    'security-engineer': ['security_review_verify when authorized', 'Cloudflare security-audit for authorized defensive source review']
   },
   methodReferences: {
     factory: 'https://github.com/owainlewis/factory/tree/5b0ff7e0bff9dc5a2ed405c335985a30f00b0108',
@@ -216,7 +220,7 @@ export const pack = {
 };
 
 // The release digest identifies the deterministic pack payload, excluding its own digest.
-pack.release = { digest: `sha256:${digest(JSON.stringify(pack))}`, builtAt: '2026-11-29T00:00:00.000Z', status: 'candidate' };
+pack.release = { digest: `sha256:${digest(JSON.stringify(pack))}`, builtAt: '2026-12-02T00:00:00.000Z', status: 'candidate' };
 
 export default pack;
 export {

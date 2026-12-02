@@ -1,18 +1,22 @@
 import { createHash } from 'node:crypto';
 import { pack } from '../index.mjs';
+import { blocksAcceptance, checkAttemptGuardrails, checkGuardrails, checkPrincipleProposal, principleIdsFrom, requiresGuardrails } from './engineering-principles.mjs';
 import { mergeProducers, currentAttemptPayload } from '../merge-producers.mjs';
 import {
   validateRequestBrief, validateEvidenceLedger, validateExperimentRecord, validateExperimentRoute,
   validateRequirementsHandoff, validateCompetitiveDiff, validateCompetitiveRoute, validateInvestmentCase,
-  validateApprovalManifest, validateContractPublicationRequest,
+  validateApprovalManifest, validateContractPublicationRequest, assessDeterministicRisk, targetEntryVersion,
 } from '../product-method-contracts.mjs';
 
 import { validateGrillRecord, validateIntelTrigger, validateLegalSignal } from '../backlog.mjs';
-import { egmConverged, validateEgmReport } from '../product-review.mjs';
+import { egmConverged, validateEgmReport, checkCouncilManifest, checkCouncilSubject,
+  readProductCouncil, validateCouncilOpinion, validateProductSpecBasis } from '../product-review.mjs';
+import { productCouncilRoles } from '../target-workflow-graphs.mjs';
 
 import {
   assertCurrentPull, assertVerificationRoute, assessImplementationRisk, reviewPasses, samePins,
-  technicalValidators, technicalVersions, validateTechnicalInputs
+  technicalValidators, technicalVersions, validateTechnicalInputs, checkModernizeBasis, checkCompatibilityProof, checkReviewAxes,
+  checkDesignBasis, checkDesignReadback, checkLeadHandoff
 } from './technical-workflow.mjs';
 
 import { architectureDesignVersions, automatedVerificationVersion, retrospectiveSources } from '../target-technical-graphs.mjs';
@@ -41,6 +45,8 @@ const validators=Object.freeze({
     return plan;
   },
   egm_report:validateEgmReport,
+  product_spec_basis: validateProductSpecBasis,
+  product_council_opinion: validateCouncilOpinion,
   approval_manifest:validateApprovalManifest,
   contract_publication_request: payload => validateContractPublicationRequest({
     ...payload, contract_pins: Object.hasOwn(payload, 'contract_pins') ? payload.contract_pins : []
@@ -65,6 +71,7 @@ export function candidatePayload(run, ref) {
 
 /** Trusted host boundary for pack-owned ADLC product-method contracts. */
 export function createAdlcHostApi({engine,resolveActor,runValidationDigest,services}={}) {
+  const principleIds = principleIdsFrom(pack.skills['engineering-principles']);
   if(!engine) throw new TypeError('engine is required');
   if(typeof runValidationDigest!=='function') throw new TypeError('Trusted runValidationDigest function is required');
   async function trustedActor(claimedActor,context) {
@@ -83,17 +90,56 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
     if(typeof digest!=='string'||!digest.trim()) throw new Error('Trusted runValidationDigest returned an invalid digest');
     return digest;
   };
-  const automatedMerge = run => run.graph.id === 'verification' && [automatedVerificationVersion, '0.1.10'].includes(run.graph.version);
+  const councilGraph = run => run.graph.id === 'requirements-baseline' && run.graph.version === '0.1.4';
+  const currentCouncil = run => readProductCouncil(run, (node, kind) => latestPayload(run, node, kind));
+  async function checkProductSubmission(run, nodeId, payloads, actor) {
+    if (!councilGraph(run)) return;
+    if (payloads.product_spec_basis) {
+      const scope = latestPayload(run, 'classify-scope', 'product_scope');
+      if (!scope || (scope.requiresInteractionDesign && !payloads.product_spec_basis.deliverables.some(doc => doc.key === 'interaction-design'))) {
+        throw new Error('Pin the applicable Creative interaction revision before product council');
+      }
+      await services.confirmProductDocuments(payloads.product_spec_basis.deliverables);
+    }
+    if (Object.hasOwn(productCouncilRoles, nodeId)) {
+      const opinion = payloads.product_council_opinion;
+      const basis = latestPayload(run, 'draft-requirements', 'product_spec_basis');
+      checkCouncilSubject(opinion, basis);
+      const author = run.nodeStates['draft-requirements'].attempts.at(-1)?.actor;
+      const profile = await services?.getCouncilExecution?.({ nodeId, actor });
+      if (!profile?.model?.trim() || !profile.vendor?.trim() || profile.vendor.toLowerCase() === 'unverified' ||
+          actor.kind !== 'agent' || actor.id === author?.id || actor.executionId === author?.executionId) {
+        throw new Error('Council requires an authenticated model seat independent of the PM');
+      }
+      payloads.product_council_opinion = { ...opinion, reviewer: { agentId: actor.id, executionId: actor.executionId,
+        model: profile.model, vendor: profile.vendor.trim().toLowerCase() } };
+    }
+    if (payloads.approval_manifest) checkCouncilManifest(currentCouncil(run), payloads.approval_manifest);
+  }
+  const compatibilityReview = run => run.graph.id === 'verification' && run.graph.version === '0.1.11';
+  const independentReview = run => run.graph.id === 'verification' && ['0.1.10', '0.1.11'].includes(run.graph.version);
+  const automatedMerge = run => independentReview(run) || (run.graph.id === 'verification' && run.graph.version === automatedVerificationVersion);
   const architectureDesign = run => run.graph.id === 'technical-design' && architectureDesignVersions.includes(run.graph.version);
-  const leadImplementation = run => run.graph.id === 'implementation' && ['0.1.9', '0.1.10'].includes(run.graph.version);
+  const leadImplementation = run => run.graph.id === 'implementation' && ['0.1.9', '0.1.10', '0.1.11'].includes(run.graph.version);
+  const designHandoff = run => run.graph.id === 'technical-design' && ['0.1.7', '0.1.8'].includes(run.graph.version);
   const improvement = run => run.graph.id === 'architecture-improvement' && run.graph.version === '0.1.0';
-  const retrospective = run => run.graph.id === 'retro-correct' && run.graph.version === '0.1.0';
+  const retrospective = run => run.graph.id === 'retro-correct' && ['0.1.0', '0.1.1'].includes(run.graph.version);
   const pinnedTechnicalRun = run => automatedMerge(run) || architectureDesign(run) ||
     technicalVersions[run.graph.id] === run.graph.version ||
-    leadImplementation(run) ||
+    leadImplementation(run) || designHandoff(run) ||
     (run.graph.id === 'bug-fast-lane' && run.graph.version === '0.1.1') ||
     (run.graph.id === 'technical-design' && ['0.1.1', '0.1.5'].includes(run.graph.version));
   const technicalRun = run => pinnedTechnicalRun(run) || improvement(run) || retrospective(run);
+  function checkRetroPrinciples(run, report) {
+    for (const item of report.corrections.filter(item => item.scope === 'engineering-principle')) {
+      if (run.graph.version !== '0.1.1') throw new Error('Principle proposals require retro-correct@0.1.1.');
+      for (const ref of item.evidenceRefs) {
+        if (!retrospectiveSources.includes(ref.source) || run.input?.retro_evidence?.[ref.source]?.[ref.index] == null) {
+          throw new Error('Principle proposal must cite a record in the frozen retro evidence.');
+        }
+      }
+    }
+  }
   const projectConfig = async ({ input }) => {
     if (typeof input?.projectId !== 'string' || !input.projectId.trim()) {
       throw new Error('verification@0.1.9 requires projectId');
@@ -102,6 +148,18 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
   };
   async function mergeContext(run, modelRisk, snapshot, project) {
     if (!automatedMerge(run)) return assessImplementationRisk(modelRisk, snapshot);
+    if (compatibilityReview(run)) {
+      const plan = latestPayload(run, 'modernize', 'modernize_report');
+      const verification = latestPayload(run, 'verify-head', 'verification_manifest');
+      if (!verification || !plan) throw new Error('Missing current QA compatibility assessment');
+      checkModernizeBasis(plan, run.input.pr_head.headSha, snapshot);
+      checkCompatibilityProof(verification, plan);
+      const needsProof = plan.riskProbe.applicable || assessDeterministicRisk(snapshot).rules.includes('migration');
+      if (needsProof) {
+        if (verification.compatibilityProof?.result !== 'pass') throw new Error('G5 requires passing compatibility proof for this change');
+        await services.confirmCompatibilityCheck(run.input.pr_head, verification.compatibilityProof);
+      }
+    }
     return {
       ...assessW4ImplementationRisk(modelRisk, snapshot, project),
       authorAgentId: snapshot.authorAgentId ?? null,
@@ -116,6 +174,12 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
     return snapshot;
   }
   async function validateTechnicalRoute(run, nodeId, outcome, actor, evidence = []) {
+    const acceptsImplementation = nodeId === 'implementation-gate' && outcome === 'accept';
+    const passesReview = (nodeId === 'review-route' && outcome === 'pass') || (nodeId === 'g5' && outcome === 'accept');
+    if ((acceptsImplementation && blocksAcceptance(run.nodeStates['independent-implementation-review'])) ||
+        (passesReview && ['security-review', 'review-head'].some(id => blocksAcceptance(run.nodeStates[id])))) {
+      throw new Error('Resolve the recorded engineering guardrail violation before acceptance.');
+    }
     if (!technicalRun(run)) return;
     const read = (node, kind) => latestPayload(run, node, kind);
     const equal = (actual, expected) => {
@@ -141,7 +205,7 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
         if (!report || report.headSha !== run.input.pr_head.headSha) throw new Error('Missing current PR review');
         if (outcome === 'pass' && !reviewPasses(report)) throw new Error('Blocking reviews must pass');
         const limit = run.graph.nodes.find(node => node.id === nodeId).maxReworks;
-        if (run.graph.version === '0.1.10' && outcome === 'escalate' && (run.nodeStates[nodeId].reworkCount ?? 0) < limit) {
+        if (independentReview(run) && outcome === 'escalate' && (run.nodeStates[nodeId].reworkCount ?? 0) < limit) {
           throw new Error('Review escalation requires eight rounds');
         }
         if (outcome === 'rework' && run.nodeStates[nodeId].reworkCount >= limit) throw new Error('Escalate after ' + (limit + 1) + ' review rounds');
@@ -151,7 +215,7 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
       case 'verification-exception': {
         const manifest = read('verify-head', 'verification_manifest');
         const exception = nodeId === 'verification-exception';
-        assertVerificationRoute(manifest, outcome, exception);
+        assertVerificationRoute(manifest, outcome, exception, compatibilityReview(run));
         if (exception && outcome === 'accept' && (actor.kind !== 'human' || !actor.roles.includes('human-owner') ||
           !evidence.some(item => item.kind === 'acceptance_exception' && item.reason && item.risk))) {
           throw new Error('Verification exception requires owner evidence with reason and risk');
@@ -234,6 +298,7 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
     const { contract_pins: pins, pr_head: pr, verification_scope: scope } = run.input;
     const read = (node, kind) => latestPayload(run, node, kind);
     if (leadImplementation(run)) {
+      if (run.graph.version === '0.1.11' && payloads.implementation_pr) checkLeadHandoff(payloads.implementation_pr, actor.id);
       if (payloads.spike_conclusion) {
         const spike = read('inspect-spike', 'spike_plan'), result = payloads.spike_conclusion;
         if (!spike?.required || !result.executionId || !result.assignee) throw new Error('Spike requires an independent execution against the PE plan');
@@ -244,7 +309,12 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
       if (payloads.technical_tickets?.tickets.some(ticket => !ticket.assignee?.trim())) throw new Error('Each ticket requires an assignee');
       if (payloads.completion_ledger?.done.some(row => !row.executionId?.trim())) throw new Error('Completed tickets require an execution reference');
     }
-    if (run.graph.id === 'verification' && run.graph.version === '0.1.10') {
+    if (compatibilityReview(run)) {
+      if (payloads.modernize_report) checkModernizeBasis(payloads.modernize_report, pr.headSha);
+      if (payloads.pr_reviews) checkReviewAxes(payloads.pr_reviews);
+      if (payloads.verification_manifest) checkCompatibilityProof(payloads.verification_manifest, read('modernize', 'modernize_report'));
+    }
+    if (independentReview(run)) {
       if (payloads.head_security_review && payloads.head_security_review.headSha !== pr.headSha) throw new Error('Security review head changed');
       if (payloads.pr_reviews && stableJson(payloads.pr_reviews.reviews['security-review']) !==
         stableJson(read('security-review', 'head_security_review')?.review)) throw new Error('PE must preserve the independent security review');
@@ -271,6 +341,7 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
       }
     }
     if (retrospective(run)) {
+      if (payloads.retro_report) checkRetroPrinciples(run, payloads.retro_report);
       const attribution = payloads.retro_attribution;
       const frozen = payloads.retro_evidence;
       if (frozen && retrospectiveSources.some(source => stableJson(frozen[source]) !== stableJson(run.input.retro_evidence[source]))) {
@@ -320,7 +391,9 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
     if (payloads.implementation_egm) {
       const spec = read('draft-technical-design', 'technical_specs');
       if (payloads.implementation_egm.specVersion !== spec?.version) throw new Error('EGM must cite the current spec revision');
+      if (designHandoff(run)) checkDesignReadback(payloads.implementation_egm, spec.specs);
     }
+    if (designHandoff(run) && payloads.technical_specs) checkDesignBasis(payloads.technical_specs.specs);
     if (payloads.technical_approval_manifest) {
       const review = read('comprehension-review', 'implementation_egm');
       const approved = payloads.technical_approval_manifest;
@@ -391,7 +464,9 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
       }
     }
   }
-  async function validateDecisionRoute(run,nodeId,outcome) {
+  async function validateDecisionRoute(run,nodeId,outcome,{ recovery = false } = {}) {
+    if (councilGraph(run) && nodeId === 'product-council-route' && outcome !== 'human' &&
+        outcome !== currentCouncil(run).verdict) throw new Error('Council route must match all three current opinions');
     if(outcome==='human') return;
     const grillSource = {
       'request-triage@0.2.2': ['triage-disposition', 'assess-request'],
@@ -411,11 +486,15 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
       if(plan.writesPlanned && requiresHuman && outcome!=='human-review') throw new Error('G1 human approval is required');
       if(plan.writesPlanned === (outcome==='skip')) throw new Error('Backlog route must match the planned writes');
     }
-    if(nodeId==='requirements-gate' && run.graph.id==='requirements-baseline' && ['0.1.2','0.1.3'].includes(run.graph.version) && outcome==='accept') {
+    if(nodeId==='requirements-gate' && run.graph.id==='requirements-baseline' && ['0.1.2','0.1.3','0.1.4'].includes(run.graph.version) && outcome==='accept') {
       const manifest=validateApprovalManifest(latestPayload(run,'prepare-g2','approval_manifest'));
       const review=latestPayload(run,'challenge-requirements','egm_report');
       if(!review || manifest.egmReportRef!==review.id) throw new Error('G2 must reference the current EGM report');
-      if (run.graph.version === '0.1.3') {
+      if (councilGraph(run)) {
+        checkCouncilManifest(currentCouncil(run), manifest);
+        if (!recovery) await services.confirmProductDocuments(manifest.deliverables);
+      }
+      if (run.graph.version !== '0.1.2') {
         const scope = latestPayload(run, 'classify-scope', 'product_scope');
         const interaction = manifest.deliverables.find(row => row.key === 'interaction-design');
         if (!scope || (scope.requiresInteractionDesign && !interaction)) {
@@ -450,7 +529,13 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
   function validateArtifact(kind,payload) {
     const validate=validators[kind];
     if(!validate) throw new Error(`No ADLC product-method validator for ${kind}`);
-    return validate(payload);
+    const checked = validate(payload);
+    if (kind === 'retro_report') {
+      for (const item of checked.corrections) {
+        if (item.scope === 'engineering-principle') checkPrincipleProposal(item, principleIds);
+      }
+    }
+    return checked;
   }
   async function validateRun({run,decisions}={}) {
     const issues=[],validatedSubjectRefs=[];
@@ -467,11 +552,15 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
     for(const node of run.graph.nodes) {
       const state=run.nodeStates[node.id];
       if(!state) {
-        if(node.type==='task'&&node.produces?.some(kind=>validators[kind])) addIssue('current-artifact-mismatch',`nodeStates.${node.id}`,'Pinned contract task has no node state.','Restore a consistent run snapshot or start a new run.');
+        if(requiresGuardrails(node) || (node.type==='task'&&node.produces?.some(kind=>validators[kind]))) addIssue('current-artifact-mismatch',`nodeStates.${node.id}`,'Pinned contract task has no node state.','Restore a consistent run snapshot or start a new run.');
         continue;
       }
       const attempt=state.attempts?.at(-1);
       const active=['completed','awaiting_self_review','awaiting_supervisor_review'].includes(state.status);
+      if (active && requiresGuardrails(node)) {
+        try { checkAttemptGuardrails(state, node.role, principleIds); }
+        catch (error) { addIssue('engineering-guardrails-invalid', `nodeStates.${node.id}.attempts`, error.message, 'Restore current evidence or resubmit the task.'); }
+      }
       if(node.type==='task'&&active&&node.produces?.some(kind=>validators[kind])&&!attempt) {
         addIssue('current-artifact-mismatch',`nodeStates.${node.id}.attempts`,'Completed contract task has no current attempt.','Restore the persisted attempt or rerun the producing task.');
         continue;
@@ -487,7 +576,21 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
           addIssue('current-artifact-mismatch',`nodeStates.${node.id}.output.adlcProductMethods.${kind}`,'Current node output, attempt output, and artifact envelopes do not agree.','Restore the exact current payload or rerun the producing node.');
           continue;
         }
-        try { validateArtifact(kind,payload); validatedSubjectRefs.push({id:artifact.id,version:artifact.version,kind}); currentPayloads.set(`${node.id}:${kind}`,payload); }
+        try {
+          validateArtifact(kind,payload);
+          if (designHandoff(run) && kind === 'technical_specs') checkDesignBasis(payload.specs);
+          if (designHandoff(run) && kind === 'implementation_egm') {
+            checkDesignReadback(payload, latestPayload(run, 'draft-technical-design', 'technical_specs').specs);
+          }
+          if (leadImplementation(run) && run.graph.version === '0.1.11' && kind === 'implementation_pr') checkLeadHandoff(payload, attempt.actor.id);
+          if (compatibilityReview(run)) {
+            if (kind === 'modernize_report') checkModernizeBasis(payload, run.input.pr_head.headSha);
+            if (kind === 'pr_reviews') checkReviewAxes(payload);
+            if (kind === 'verification_manifest') checkCompatibilityProof(payload, latestPayload(run, 'modernize', 'modernize_report'));
+          }
+          if (kind === 'retro_report' && retrospective(run)) checkRetroPrinciples(run, payload);
+          validatedSubjectRefs.push({id:artifact.id,version:artifact.version,kind}); currentPayloads.set(`${node.id}:${kind}`,payload);
+        }
         catch(error) { addIssue('artifact-schema-invalid',`nodeStates.${node.id}.attempts.current.output.adlcProductMethods.${kind}`,String(error.message??error),'Repair the payload and submit a new artifact version.'); }
       }
       if(node.type==='decision'&&state.outcome!==undefined&&state.outcome!==null) {
@@ -495,6 +598,7 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
         const matching=decisions.filter(item=>item.id===decisionId&&item.runId===run.id&&item.nodeId===node.id&&item.status==='decided'&&item.outcome===state.outcome);
         if(!attempt||matching.length!==1) { addIssue('decision-record-mismatch',`nodeStates.${node.id}.outcome`,'Current route does not have exactly one matching persisted decision record for this run.','Restore the matching decision record or reapply the decision through the trusted wrapper.'); continue; }
         try {
+          if (councilGraph(run) && ['product-council-route','requirements-gate'].includes(node.id)) await validateDecisionRoute(run,node.id,state.outcome,{ recovery: true });
           if(node.id==='experiment-gate'&&state.outcome!=='human') validateExperimentRoute(currentPayloads.get('assess-probe:experiment_record')??null,state.outcome);
           if(node.id==='watch-route'&&state.outcome!=='human') validateCompetitiveRoute(currentPayloads.get('compare-snapshots:competitive_diff')??null,state.outcome);
         }
@@ -510,8 +614,9 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
       if(args.packId!=='adlc') throw new Error('ADLC packId is required');
       const actor=await trustedActor(args.actor,{operation:'startRun',graphId:args.graphId});
       const { admission: _callerAdmission, ...request } = args;
+      request.graphVersion ??= targetEntryVersion(pack, args.graphId, args.input);
       const graph = pack.graphs.find(item => item.id === args.graphId &&
-        (args.graphVersion === undefined || item.version === args.graphVersion));
+        (request.graphVersion === undefined || item.version === request.graphVersion));
       if (!graph) throw new Error('Graph not found in pinned Pack');
       const target = { graph };
       if (automatedMerge(target)) request.mode = automationMode(args.mode, await projectConfig(args));
@@ -575,7 +680,9 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
         productMethods[artifact.kind]=validateArtifact(artifact.kind,payload);
       }
       for(const kind of Object.keys(payloads)) if(validators[kind]&&!artifacts.some(item=>item.kind===kind)) throw new Error(`${kind} payload has no matching artifact envelope`);
+      await checkProductSubmission(run, nodeId, productMethods, actor);
       await validateTechnicalSubmission(run, nodeId, productMethods, actor);
+      if (requiresGuardrails(node)) checkGuardrails(rest.evidence, artifacts, node.role, principleIds);
       const submissionReview = run.graph.hostAdmission?.reviewedNodeId === nodeId
         ? await inspectSmallChangeSubmission(run, artifacts, services?.inspectSmallChange)
         : undefined;
@@ -617,6 +724,11 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
       const nodeState=run.nodeStates[nodeId], attempt=nodeState?.attempts?.at(-1);
       if(!attempt||attempt.actor.id!==actor.id||attempt.actor.executionId!==actor.executionId) throw new Error('Self review must use the authenticated producing actor and execution');
       let revisedOutput;
+      const node = run.graph.nodes.find(item => item.id === nodeId);
+      if (requiresGuardrails(node)) {
+        if (revisedArtifact) checkGuardrails(evidence, [revisedArtifact], node.role, principleIds);
+        else if (evidence.some(row => row?.kind === 'engineering-guardrails')) throw new Error('Submit fresh guardrails with a revised artifact.');
+      }
       if(revisedArtifact) {
         if(!revisedArtifact.kind||typeof revisedArtifact.id!=='string'||typeof revisedArtifact.version!=='string') throw new Error('ADLC revised artifact needs kind, id, and version');
         const current=[...(nodeState.artifacts??[])].reverse().find(item=>item.kind===revisedArtifact.kind);
@@ -626,6 +738,7 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
           if(!revisedPayload||revisedPayload.id!==revisedArtifact.id||revisedPayload.version!==revisedArtifact.version) throw new Error(`Revised artifact envelope identity differs from ${revisedArtifact.kind} payload`);
           const validated=validateArtifact(revisedArtifact.kind,revisedPayload);
           const methods = {...(attempt.output?.adlcProductMethods??{}), [revisedArtifact.kind]: validated};
+          await checkProductSubmission(run, nodeId, methods, actor);
           await validateTechnicalSubmission(run, nodeId, methods, actor);
           revisedOutput={...attempt.output,adlcProductMethods:methods};
         } else if(revisedPayload!==undefined) throw new Error(`No ADLC product-method validator for revised artifact kind ${revisedArtifact.kind}`);

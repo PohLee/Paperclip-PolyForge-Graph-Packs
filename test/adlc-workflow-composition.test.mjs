@@ -55,7 +55,7 @@ function makeHarness() {
 test('ADLC contracts use workflowInput business fields and leave legacy graph contracts unchanged', async () => {
   const engine = new GraphEngine({ store: new MemoryStore() });
   await engine.registerPack(pack);
-  assert.equal(pack.version, '0.3.21');
+  assert.equal(pack.version, '0.3.23');
   assert.equal(pack.compatibility.requiredCapabilities['workflow-composition'], '^1.0.0');
   assert.equal(pack.graphs.find(graph => graph.id === 'request-triage').workflowContract, undefined);
   assert.equal(pack.graphs.find(graph => graph.id === 'system-architecture').evidenceInputSource, undefined);
@@ -120,14 +120,20 @@ test('architecture-review-composed completes a real child through the trusted AD
     evidence: [{ kind: 'architecture_brief', summary: workflowInput.architecture_brief,
       sourceRef: { kind: 'external', url: 'https://example.invalid/architecture-brief' } }] });
   const artifact = { id: 'architecture-baseline-billing-v1', version: 'v1', kind: 'architecture_baseline' };
+  const evidence = [{ kind: 'engineering-guardrails', subjectRefs: [{ artifactId: artifact.id, version: artifact.version }],
+    principles: [{ id: 'principle-make-operations-idempotent', decision: 'Deduplicate payment commands.', evidenceRef: 'INV-BILL-1' }],
+    cleanArchitecture: { status: 'met', finding: 'Invoice commands own the store interface.', evidenceRef: artifact.id },
+    ddd: { status: 'met', finding: 'The invoice boundary owns billing idempotency.', evidenceRef: 'INV-BILL-1' } }];
+  await assert.rejects(api.submitNode({ runId: child.id, nodeId: 'architecture-baseline', actor: principal,
+    output: baseline, artifacts: [artifact], decisionIds: [workChoice.id] }), /engineering-guardrails/);
   const invalid = { ...baseline, systemId: 'different-system' };
   await assert.rejects(api.submitNode({ runId: child.id, nodeId: 'architecture-baseline', actor: principal,
-    output: invalid, artifacts: [artifact], decisionIds: [workChoice.id] }), /Architecture system must match the run/);
+    output: invalid, artifacts: [artifact], evidence, decisionIds: [workChoice.id] }), /Architecture system must match the run/);
   assert.equal((await raw.getRun(child.id)).nodeStates['architecture-baseline'].status, 'pending',
     'invalid output must not advance the task');
 
   await api.submitNode({ runId: child.id, nodeId: 'architecture-baseline', actor: principal,
-    output: baseline, artifacts: [artifact], decisionIds: [workChoice.id] });
+    output: baseline, artifacts: [artifact], evidence, decisionIds: [workChoice.id] });
   await api.recordSelfReview({ runId: child.id, nodeId: 'architecture-baseline', actor: principal,
     artifactVersion: 'v1', findings: [], fixes: [] });
   assert.deepEqual((await raw.getDeliveryStatus(child.id)).acceptedMilestones, []);

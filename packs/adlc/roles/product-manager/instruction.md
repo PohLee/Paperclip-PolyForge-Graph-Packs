@@ -10,6 +10,7 @@ For an ordinary Paperclip issue, select the applicable entry. Discovery gathers 
 
 ## Responsibilities
 
+- Use how and why to ground existing behavior, then use Matt to-spec to write the PRD and BDD. Submit the final revisions to product council and address blocking findings before G2.
 - Design cheap falsifiable probes for risky Epic hypotheses and keep executed evidence separate from recommendations.
 - Include maintenance, external dependency, agent/model, support and opportunity costs in feature investment advice.
 - Create, update, and check frontend and backend PRDs against the approved product decision set.

@@ -197,7 +197,7 @@ const architectureDesign = {
     !edge.from.startsWith('clarification'))
 };
 
-export const architectureDesignVersions = [architectureDesign.version, '0.1.4', architectureDesignVersion];
+export const architectureDesignVersions = [architectureDesign.version, '0.1.4', architectureDesignVersion, '0.1.8'];
 
 const updateTechnicalPublication = (base, version) => ({
   ...base,
@@ -248,6 +248,17 @@ const leadBuild = {
   })
 };
 
+const principleRetro = {
+  ...retrospective, version: '0.1.1',
+  nodes: retrospective.nodes.map(node => {
+    if (node.id === 'write-retro-report') return { ...node, purpose: node.purpose +
+      ' Revisit engineering-principles against the frozen evidence. When warranted, propose adding, modifying, narrowing or removing a principle. See engineering-principles for the retro_report correction fields. Keep an empty corrections list when the evidence supports no change.' };
+    if (node.id === 'open-correction-pr') return { ...node, purpose: node.purpose +
+      ' Changes to shared principles, triggers and required evidence are governance proposals reserved for the human owner.' };
+    return node;
+  })
+};
+
 const independentVerify = {
   ...automatedVerify, version: '0.1.10',
   compatibility: { requiredCapabilities: { 'shadow-review-execution': '>=1.0.0 <2.0.0' } },
@@ -275,6 +286,18 @@ const provenBug = { ...bug, version: '0.1.1', nodes: bug.nodes.map(node => node.
     ' Record redCommit, testPaths and failing CI check name in red_test_commit.' }
   : node.id === 'fix-defect' ? { ...node, requiredInputs: [...node.requiredInputs, 'red_test_commit'] } : node) };
 
+const assurancePurposes = {
+  modernize: 'Use engineering-delivery to record original intent, actual target branch, base and merge-base SHAs, evidence and disposition. Include the load-bearing safety assumption and affected caller in riskProbe, or explain why the change needs no compatibility probe.',
+  'review-head': 'Record separate standards and spec assessments with evidence. Carry forward finding IDs, changed dispositions and remaining disagreement across rounds.',
+  'verify-head': 'Read modernize_report. When riskProbe applies, run the compatibility check against the exact head and record compatibilityProof with the observed outcome and receipt per verification-review.',
+  'prepare-g5': 'Bind the QA compatibility proof to the PE assumption and current head. A migration requires a completed compatibility check.'
+};
+const compatibilityVerify = { ...independentVerify, version: '0.1.11',
+  nodes: independentVerify.nodes.map(node => Object.hasOwn(assurancePurposes, node.id)
+    ? { ...node, purpose: node.purpose + ' ' + assurancePurposes[node.id],
+      ...(node.id === 'verify-head' && { requiredInputs: [...node.requiredInputs, 'modernize_report'],
+        candidateNodes: [...node.candidateNodes, 'modernize'], candidateKinds: [...node.candidateKinds, 'modernize_report'] }) } : node) };
+
 const productPublication = updateTechnicalPublication(technicalDesign, '0.1.3');
 const architecturePublication = updateTechnicalPublication(architectureDesign, '0.1.4');
 function withDeliveryMilestone(graph, version, nodeId) {
@@ -282,12 +305,27 @@ function withDeliveryMilestone(graph, version, nodeId) {
     node.id === nodeId ? { ...node, deliveryMilestone: true } : node) };
 }
 
+function withDesignHandoff(graph, version) {
+  return { ...graph, version, nodes: graph.nodes.map(node => {
+    if (node.id === 'draft-technical-design') return { ...node, purpose: node.purpose +
+      ' Use technical-design-review and technical-writing. Declare designBasis for each SPEC, covering current boundaries and alternative interfaces when ownership changes.' };
+    if (node.id === 'comprehension-review') return { ...node, purpose: node.purpose +
+      ' For every cross-boundary SPEC record an independent readback of the calling path, state owner and invariant check. Use technical-design-review.' };
+    return node;
+  }) };
+}
+const productMilestone = withDeliveryMilestone(productPublication, '0.1.5', 'publish-technical');
+const architectureMilestone = withDeliveryMilestone(architecturePublication, architectureDesignVersion, 'publish-technical');
+const buildMilestone = withDeliveryMilestone(leadBuild, '0.1.10', 'integrate-candidate');
+const handoffBuild = { ...buildMilestone, version: '0.1.11', nodes: buildMilestone.nodes.map(node =>
+  node.id === 'integrate-candidate' ? { ...node, purpose: node.purpose +
+    ' Include LE watcher ownership, CI status, deduplicated event dispositions and outstanding work in implementation_pr.handoff per engineering-delivery.' } : node) };
+
 export const targetTechnicalGraphs = [technicalDesign, build, verify, observe, bug, automatedVerify,
-  improvement, architectureDesign, retrospective,
+  improvement, architectureDesign, principleRetro, retrospective,
   productPublication, architecturePublication, leadBuild, independentVerify, provenBug,
-  withDeliveryMilestone(productPublication, '0.1.5', 'publish-technical'),
-  withDeliveryMilestone(architecturePublication, architectureDesignVersion, 'publish-technical'),
-  withDeliveryMilestone(leadBuild, '0.1.10', 'integrate-candidate')];
+  productMilestone, architectureMilestone, buildMilestone, compatibilityVerify,
+  withDesignHandoff(productMilestone, '0.1.7'), withDesignHandoff(architectureMilestone, '0.1.8'), handoffBuild];
 export const technicalDecisionRules = Object.entries({
   'technical-routing': [['principal-engineer', 'product-owner', 'cpo'], 'routing_evidence'],
   'architecture-improvement-authorization': [['cto'], 'architecture_authorization'],

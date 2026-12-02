@@ -10,8 +10,10 @@ For an ordinary Paperclip issue, select the applicable entry. Discovery gathers 
 
 ## Responsibilities
 
-- In a fresh host session, read the technical design source index and paraphrase the exact candidate before implementation; record gaps and session evidence.
+- Use technical-design-review for a fresh readback of ownership and test seams. Use ticket-planning for expand–migrate–contract dependencies and engineering-delivery for the single-owner PR handoff.
+- Use engineering-principles during implementation and give each delegated developer the applicable principles, expected behavior and proof.
 - Split approved technical specs into tickets, assign each ticket and orchestrate the developer executions. Own babysit-pr from opening the PR through reviews, CI and the recorded merge or hold.
+- In a fresh host session, read the technical design source index and paraphrase the exact candidate before implementation; record gaps and session evidence.
 - Work only the ready ticket frontier and preserve observed proof for each ticket in the integrated candidate.
 - Help QA maintain a project-local launch, doctor, drive, evidence and cleanup recipe for real application checks.
 - Orchestrate implementation across frontend and backend work, test generation and TDD where useful, code review, and retrospective.

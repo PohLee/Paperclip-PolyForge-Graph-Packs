@@ -108,7 +108,7 @@ test('WP4.2 G-T1 verifies current CTO authorization against its original project
   const args = { packId: 'adlc', graphId: 'technical-design', actor: owner,
     input: { projectId: 'project', contract_pins: [{ contractId: 'C1', section: 'product', commit: 'a'.repeat(40) }],
       architecture_authorization: { ...authorization, runId: source.id, decisionId: 'decision' } } };
-  for (const graphVersion of ['0.1.2', '0.1.4', '0.1.6']) {
+  for (const graphVersion of ['0.1.2', '0.1.4', '0.1.6', '0.1.8']) {
     assert.equal((await api.startRun({ ...args, graphVersion })).graphVersion, graphVersion);
     await assert.rejects(api.startRun({ ...args, graphVersion, input: { ...args.input, projectId: 'other' } }), /same-project CTO/);
   }
@@ -513,7 +513,7 @@ test('merge producers match the published graph definitions', () => {
   }
   assert.deepEqual(pack.graphs.filter(item =>
     item.nodes.some(node => node.produces?.includes('contract_publication_request'))).map(item => [item.id, item.version]),
-  [['requirements-baseline', '0.1.2'], ['requirements-baseline', '0.1.3']]);
+  [['requirements-baseline', '0.1.2'], ['requirements-baseline', '0.1.3'], ['requirements-baseline', '0.1.4']]);
 });
 
 const graphDigest = graph => createHash('sha256').update(JSON.stringify(graph)).digest('hex');
@@ -530,7 +530,7 @@ test('G3 0.1.2 requires contract pins and keeps the 0.1.1 graph immutable', () =
 });
 
 test('technical publication text is corrected in both new versions and legacy graphs are immutable', () => {
-  assert.deepEqual(mergeProducers.find(row => row.section === 'technical').versions, ['0.1.1', '0.1.2', '0.1.3', '0.1.4', '0.1.5', '0.1.6']);
+  assert.deepEqual(mergeProducers.find(row => row.section === 'technical').versions, ['0.1.1', '0.1.2', '0.1.3', '0.1.4', '0.1.5', '0.1.6', '0.1.7', '0.1.8']);
   const purpose = 'Open a separate technical contract PR citing contract_pins. Emit a technical_publication_request with section technical, runId, pullNumber, G4 decisionId, approved manifest { id, revisionId } and contract_pins. Core verifies the publication and reports its status. A human or GitHub auto-merge merges the PR.';
   for (const [before, after, digest] of [
     ['0.1.1', '0.1.3', 'ae06e337b65f72eb310b1eb639ae4d5684a0570a2a3b1af119b0508628e90e12'],

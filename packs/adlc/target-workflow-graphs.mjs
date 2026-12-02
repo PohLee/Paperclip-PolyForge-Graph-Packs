@@ -74,12 +74,19 @@ const externalIntel = addAdmission({
     edge('rerank-route', 'read-ready', 'archive'), edge('read-ready', 'intel-complete')]
 }, '0.1.0', 'rerank-route', 'apply', 'read-ready');
 
+export const productCouncilRoles = Object.freeze({
+  'product-council-value': 'product-owner',
+  'product-council-behavior': 'internal-product-analyst',
+  'product-council-evidence': 'external-product-analyst'
+});
+const councilIds = Object.keys(productCouncilRoles);
 export const productSeats = Object.freeze([
   { name: 'pm-author', minSeats: 1, onUnavailable: 'block' },
   { name: 'candidate-a', distinctVendor: true, minSeats: 3, onUnavailable: 'block' },
   { name: 'candidate-b', distinctVendor: true, minSeats: 3, onUnavailable: 'block' },
   { name: 'judge', judgeVendorNotIn: ['candidate-a', 'candidate-b'], minSeats: 3, onUnavailable: 'block' },
-  { name: 'goldfish', judgeVendorNotIn: ['pm-author'], minSeats: 2, onUnavailable: 'block' }
+  { name: 'goldfish', judgeVendorNotIn: ['pm-author'], minSeats: 2, onUnavailable: 'block' },
+  ...councilIds.map(name => ({ name, distinctVendor: true, minSeats: 3, onUnavailable: 'wait', waitDeadlineMs: 900000 }))
 ].map(seat => Object.freeze(validateSeatDeclaration(seat))));
 
 const baseline = legacy('requirements-baseline');
@@ -112,7 +119,7 @@ const requirements = {
   ]
 };
 
-export const targetWorkflowGraphs = [requestTriage, productDiscovery, externalIntel, requirements, {
+const interactionRequirements = {
   ...requirements, version: '0.1.3',
   nodes: requirements.nodes.map(node => node.id === 'classify-scope'
     ? { ...node, produces: ['product_scope'], purpose: node.purpose + ' Record requiresInteractionDesign as a boolean.' }
@@ -120,4 +127,31 @@ export const targetWorkflowGraphs = [requestTriage, productDiscovery, externalIn
         ' For interaction-design include sourceRunId of the completed pre-g2-interaction run, the interaction_design version as revisionId, and SHA-256 of its UTF-8 interactionDocument or canonical JSON payload.' }),
       ...(node.requiredInputs && { requiredInputs: node.requiredInputs.map(kind => kind === 'scope_record' ? 'product_scope' : kind) }),
       ...(node.candidateKinds && { candidateKinds: node.candidateKinds.map(kind => kind === 'scope_record' ? 'product_scope' : kind) }) })
-}];
+};
+
+const councilRequirements = {
+  ...interactionRequirements, version: '0.1.4',
+  description: 'PM synthesizes sourced PRD and BDD. Three independent product council reviews and EGM precede exact-revision human G2 approval.',
+  nodes: [...interactionRequirements.nodes.map(node => {
+    if (node.id === 'draft-requirements') return { ...node, produces: [...node.produces, 'product_spec_basis'],
+      purpose: node.purpose + ' Read the bundled to-spec skill. Synthesize confirmed evidence into PRD and BDD using how and why. Freeze the final issue document revisions in product_spec_basis per target-product-workflow. On rework read the three opinions and address their findings.' };
+    if (node.id === 'challenge-requirements') return { ...node, requiredInputs: [...node.requiredInputs, 'product_spec_basis', 'product_council_opinion'],
+      purpose: node.purpose + ' Review the council-cleared revisions. If EGM proposes edits, report them for rework at requirements-gate; keep the reviewed revisions intact.' };
+    if (node.id === 'prepare-g2') return { ...node, requiredInputs: [...node.requiredInputs, 'product_council_opinion'],
+      purpose: node.purpose + ' Include councilRefs with nodeId, id and version for each completed opinion on these revisions.' };
+    return node;
+  }), ...councilIds.map(id => ({
+    id, type: 'task', role: productCouncilRoles[id], decisionTraceRequired: true,
+    seat: productSeats.find(seat => seat.name === id), independentOf: ['draft-requirements'], freshContextRequired: true,
+    requiredInputs: ['product_spec_basis'], produces: ['product_council_opinion'],
+    purpose: 'Independently read the pinned PRD, BDD and applicable interaction revision in a fresh read-only review. Use the product council contract in target-product-workflow. Inspect value, behavior and evidence, concentrating on ' + id.split('-').at(-1) + '. Publish your own verdict and findings before reading other opinions.'
+  })), { id: 'product-council-join', type: 'join', mode: 'all' },
+  { id: 'product-council-route', type: 'decision', role: 'cpo', decisionType: 'product-council-disposition',
+    outcomes: ['pass', 'rework'], requiredInputs: ['product_council_opinion'],
+    candidateNodes: councilIds, candidateKinds: ['product_council_opinion'], reworkTarget: 'draft-requirements',
+    maxReworks: interactionRequirements.nodes.find(node => node.id === 'requirements-gate').maxReworks }],
+  edges: [...interactionRequirements.edges.filter(link => link.from !== 'draft-requirements'),
+    ...councilIds.flatMap(id => [edge('draft-requirements', id), edge(id, 'product-council-join')]),
+    edge('product-council-join', 'product-council-route'), edge('product-council-route', 'challenge-requirements', 'pass')]
+};
+export const targetWorkflowGraphs = [requestTriage, productDiscovery, externalIntel, requirements, interactionRequirements, councilRequirements];
