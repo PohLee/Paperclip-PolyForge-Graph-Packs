@@ -247,8 +247,10 @@ async function completePrelude(engine, run, nodes) {
   // Seed eligible work so the test exercises the real decision and terminal transitions.
   const state = await engine.store.read();
   for (const [nodeId, { outcome, artifacts = [], output = {} }] of Object.entries(nodes)) {
+    const role = run.graph.nodes.find(node => node.id === nodeId).role;
+    const actor = { id: role, kind: 'agent', roles: [role], executionId: nodeId + '-session' };
     Object.assign(state.runs[run.id].nodeStates[nodeId], {
-      status: 'completed', outcome, artifacts, attempts: [{ artifacts, output }]
+      status: 'completed', outcome, artifacts, attempts: [{ artifacts, output, actor }]
     });
   }
   await engine.store.write(state, state.revision);

@@ -346,9 +346,9 @@ export function automationMode(mode, project = {}) {
 }
 
 export function canAgentApproveMerge(actor, mode, context) {
-  return actor.kind === 'agent' && actor.roles.includes('cto-caio') &&
+  return actor.kind === 'agent' && nonempty(actor.id) && nonempty(actor.executionId) && actor.roles?.includes('cto-caio') &&
     nonempty(context.authorAgentId) && actor.id !== context.authorAgentId &&
-    context.evidenceComplete === true && context.neverAutoMerge.length === 0 &&
+    context.evidenceComplete === true && Array.isArray(context.neverAutoMerge) && context.neverAutoMerge.length === 0 &&
     (mode === 'autonomous' || (mode === 'assisted' && context.riskLevel === 'low'));
 }
 

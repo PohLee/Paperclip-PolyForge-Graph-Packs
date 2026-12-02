@@ -198,6 +198,25 @@ export function createArtifactLineage(run) {
       const review=current(pkg.reviewRef,'campaign-review','campaign_review','Campaign package must pin the exact campaign review version');
       if(!same(review.assetPackageRef,assets)||!same(assets.conceptRef,pkg.conceptRef)) throw new Error('Campaign package must preserve the exact reviewed asset lineage');
     }
+    if (run.graph.id === 'brand-foundation-contract') {
+      const bindings = {
+        evidenceRef: ['collect-brand-evidence', 'brand_evidence_ledger'],
+        strategyRef: ['develop-brand-strategy', 'brand_strategy'],
+        territoryRef: ['develop-brand-territory', 'brand_territories'],
+        identityRef: ['develop-brand-identity', 'brand_identity_system'],
+        voiceRef: ['develop-brand-voice', 'brand_voice_system'],
+        reviewRef: ['review-brand-foundation', 'brand_foundation_review'],
+      };
+      const output = Object.values(payloads)[0];
+      for (const [field, [producer, kind]] of Object.entries(bindings)) {
+        if (output?.[field]) current(output[field], producer, kind, 'Brand foundation must pin the current ' + kind);
+      }
+      if (nodeId === 'publish-foundation-package') {
+        const refs = output.evidenceRefs;
+        if (refs?.length !== 1) throw new Error('Foundation package requires the reviewed evidence ledger');
+        current(refs[0], ...bindings.evidenceRef, 'Foundation package must pin the reviewed evidence ledger');
+      }
+    }
     if(nodeId==='brand-review') {
       const review=payloads.brand_review;
       current(review.strategyRef,'positioning','brand_strategy','Brand review must cite the current strategy');
@@ -244,6 +263,9 @@ export function createArtifactLineage(run) {
   }
   function decision(nodeId,outcome) {
     if(nodeId==='campaign-disposition'&&outcome==='ready') current(latest('campaign-review','campaign_review')?.assetPackageRef,'produce-assets','campaign_asset_package','Campaign acceptance review must cite the exact current asset package version');
+    if (nodeId === 'accept-brand-foundation' && outcome === 'ready') {
+      submission('review-brand-foundation', {brand_foundation_review: latest('review-brand-foundation', 'brand_foundation_review')});
+    }
     if(nodeId==='brand-disposition'&&outcome==='ready') submission('brand-review',{brand_review:latest('brand-review','brand_review')});
     if(nodeId==='web-design-disposition'&&outcome==='ready') submission('fidelity-review',{web_design_review:latest('fidelity-review','web_design_review')});
     if(nodeId==='saas-disposition'&&outcome==='ready') submission('saas-independent-review',{saas_design_review:latest('saas-independent-review','saas_design_review')});

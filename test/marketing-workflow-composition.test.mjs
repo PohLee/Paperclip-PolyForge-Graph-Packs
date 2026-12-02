@@ -1,6 +1,7 @@
 import test from 'node:test';
+import { coreModule } from './core-module.mjs';
 import assert from 'node:assert/strict';
-import { GraphEngine, MemoryStore, CORE_RUNTIME, compatibilityIssues } from '../../Paperclip-PolyForge-Graph/src/core/index.mjs';
+const { GraphEngine, MemoryStore, CORE_RUNTIME, compatibilityIssues } = await import(coreModule('src/core/index.mjs'));
 import { pack } from '../packs/marketing/index.mjs';
 
 const businessInput = {
@@ -80,7 +81,7 @@ test('Marketing composed output waits for human review and projects the child co
   await assert.rejects(engine.reviewWork({ runId: root.id, nodeId: 'assess-acquisition-risk', actor: cmo, outcome: 'accept', reason: 'Agent cannot approve owner gate', evidence: riskEvidence }));
   await engine.reviewWork({ runId: root.id, nodeId: 'assess-acquisition-risk', actor: owner, outcome: 'accept', reason: 'Owner reviewed bounded evidence; no external action approved.', evidence: riskEvidence });
   await engine.submitNode({ runId: root.id, nodeId: 'readiness-recorded', actor: system });
-  const { createWorkflowRuntime } = await import('../../Paperclip-PolyForge-Graph/src/core/index.mjs');
+  const { createWorkflowRuntime } = await import(coreModule('src/core/index.mjs'));
   const { handle } = await createWorkflowRuntime({ engine }).inspect(root.id);
   assert.equal(handle.status, 'completed');
   assert.deepEqual(handle.output, { acquisitionPlan: proposal, riskAssessment: risk });

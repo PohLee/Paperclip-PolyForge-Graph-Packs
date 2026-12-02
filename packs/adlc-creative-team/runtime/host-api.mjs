@@ -19,7 +19,7 @@ const isRef=value=>value&&typeof value==='object'&&refId(value)&&value.version;
 const sameRef=(left,right)=>isRef(left)&&isRef(right)&&refId(left)===refId(right)&&left.version===right.version;
 const successOutcomes=new Set(['ready','complete','verified','accepted']);
 
-const latestPayload=(run,nodeId,kind)=>createArtifactLineage(run).latest(nodeId,kind);
+const latestPayload=(run,nodeId,kind)=>run.nodeStates[nodeId]?.status === 'completed' ? createArtifactLineage(run).latest(nodeId,kind) : null;
 const exactRecord=(run,ref)=>createArtifactLineage(run).exactRecord(ref);
 const automatedVisual = graph => graph.id === designPublication.graphId && designPublication.versions.includes(graph.version);
 const pinnedVisual = graph => graph.id === designPublication.graphId && !['0.1.0', '0.1.1'].includes(graph.version);
@@ -48,7 +48,6 @@ export function canAgentApproveVisual(manifest, audit) {
     audit.findings.every(finding=>['P2','P3','nit'].includes(finding?.severity)));
 }
 function requestedCount(run) { return run.input.creative_brief?.requestedCount??run.input.requestedCount; }
-function asRefs(candidates) { return candidates.map(c=>({id:c.id,version:c.version})); }
 
 const allGraphs=[...graphs,...productDesignGraphs,...brandGraphs,...compositionGraphs,...adlcHandoffGraphs];
 const graphIds=new Set(allGraphs.map(item=>item.id));
@@ -74,6 +73,43 @@ export const creativeRequiredServicesByGraph=Object.freeze(Object.fromEntries(
   Object.entries(serviceRequirements).map(([id,names])=>[id,Object.freeze([...names].sort())])
 ));
 
+const publicationGates = {
+  brand_baseline: { node: 'brand-disposition', outcome: 'ready' },
+  design_baseline: { node: 'system-disposition', outcome: 'accepted' },
+  brand_foundation_package: { node: 'accept-brand-foundation', outcome: 'ready', field: 'acceptanceDecisionRef' },
+  campaign_final_package: { node: 'campaign-disposition', outcome: 'ready' },
+  minor_ui_design_package: { node: 'minor-disposition', outcome: 'accepted' },
+  product_design_direction: { node: 'promote-directions' },
+  ui_candidate_set: { node: 'candidate-disposition', outcome: 'ready' },
+  ui_design_selection: { node: 'select-final-ui', outcome: 'selected' },
+};
+
+function publicationGate(run, kind) {
+  if (kind === 'brand_baseline' && run.graph.id === 'brand-asset-adoption') return { node: 'adopt-brand-assets', outcome: 'adopt' };
+  return publicationGates[kind];
+}
+
+function selectedFinalist(run, artifacts) {
+  const finalists = latestPayload(run, 'pin-ui-shortlist', 'pinned_ui_finalists');
+  if (artifacts?.length !== 1 || !finalists?.candidateRefs.some(ref => sameRef(ref, artifacts[0]))) {
+    throw new Error('Select exactly one current pinned UI finalist in the decision artifacts');
+  }
+  return artifacts[0];
+}
+
+function checkPublicationDecision(run, kind, payload, decisions, { node: decisionNode, outcome, field = 'decisionRef' }) {
+  const gate = run.nodeStates[decisionNode];
+  const decisionId = gate?.attempts?.at(-1)?.decisionId;
+  const row = decisions.find(item => item.id === decisionId && item.runId === run.id && item.nodeId === decisionNode && item.status === 'decided');
+  if (!row || gate.status !== 'completed' || gate.outcome !== row.outcome || (outcome && row.outcome !== outcome) ||
+      !sameRef(payload[field], { id:row.id, version:row.at })) {
+    throw new Error(kind + ' must reference the exact accepted decision record');
+  }
+  if (kind === 'ui_design_selection' && !sameRef(payload.selectedCandidateRef, selectedFinalist(run, row.artifacts))) {
+    throw new Error('Published UI finalist differs from the selected decision artifact');
+  }
+}
+
 async function insideRoot(root, relative) {
   if(typeof relative!=='string'||!relative||path.isAbsolute(relative)||relative.includes('\\')||relative.split('/').includes('..')) throw new Error('Artifact paths must be safe relative paths');
   const realRoot=await realpath(root), candidate=path.resolve(realRoot,relative), rel=path.relative(realRoot,candidate);
@@ -87,7 +123,7 @@ export function candidatePayload(run, ref) {
   return currentAttemptPayload(run, ref, 'creativeArtifacts');
 }
 
-export function createCreativeHostApi({engine,artifactRootForRun,hasImageProvider,decodeImage,loadExternalArtifact,getArtifactProvenance,resolveDecisionEvidence,resolveActor,authorizeBrandSelection,loadBrandContext,runValidationDigest,services={}}={}) {
+export function createCreativeHostApi({engine,artifactRootForRun,hasImageProvider,decodeImage,loadExternalArtifact,getArtifactProvenance,resolveDecisionEvidence,resolveActor,authorizeBrandSelection,loadBrandContext,getProjectConfig,runValidationDigest,services={}}={}) {
   if(!engine) throw new TypeError('engine is required');
   if(typeof runValidationDigest!=='function') throw new TypeError('Trusted runValidationDigest function is required');
   artifactRootForRun=services.artifactRootForRun??artifactRootForRun;
@@ -99,6 +135,7 @@ export function createCreativeHostApi({engine,artifactRootForRun,hasImageProvide
   resolveActor=services.resolveActor??resolveActor;
   authorizeBrandSelection=services.authorizeBrandSelection??authorizeBrandSelection;
   loadBrandContext=services.loadBrandContext??loadBrandContext;
+  getProjectConfig=services.getProjectConfig??getProjectConfig;
   const snapshotDigest=run=>{
     const value=runValidationDigest(run);
     if(typeof value!=='string'||!value.trim()) throw new Error('Trusted runValidationDigest returned an invalid digest');
@@ -166,12 +203,6 @@ export function createCreativeHostApi({engine,artifactRootForRun,hasImageProvide
     }
     return (await externalRecord(ref,kind,{run,input:run.input,...context})).payload;
   }
-  async function requireDecision(run,nodeId,outcome) {
-    const rows=await engine.listDecisions({runId:run.id});
-    const row=rows.filter(item=>item.nodeId===nodeId&&item.status==='decided').at(-1);
-    if(!row||(outcome!==undefined&&row.outcome!==outcome)) throw new Error(`Package publication requires the current ${nodeId} decision${outcome===undefined?'':' to be '+outcome}`);
-    return {id:row.id,version:row.at};
-  }
   async function verifyImage(run,kind,candidate) {
     const root=await rootFor(run),{realCandidate}=await insideRoot(root,candidate.image.path);
       const observed=await validateStaticImage(realCandidate,{decodeImage});
@@ -179,8 +210,7 @@ export function createCreativeHostApi({engine,artifactRootForRun,hasImageProvide
       (candidate.image.width&&candidate.image.width!==observed.width)||(candidate.image.height&&candidate.image.height!==observed.height)) throw new Error(`Real image bytes do not match ${kind} metadata`);
     return observed;
   }
-  async function verifiedSet(run) {
-    const set=latestPayload(run,'freeze-concept-set','concept_set');
+  async function verifyFrozenSet(run, set) {
     const check=validateConceptSet(set);
     if(!check.valid) throw new Error(`Concept set invalid: ${check.errors.join('; ')}`);
     if(set.requestedCount!==requestedCount(run)) throw new Error('Concept set count differs from the frozen brief');
@@ -190,14 +220,18 @@ export function createCreativeHostApi({engine,artifactRootForRun,hasImageProvide
       const kind = `concept_image_${node.id.slice(-2)}`;
       return { kind, payload: latestPayload(run, node.id, kind) };
     });
+    const review = latestPayload(run, 'review-set', 'concept_set_review');
+    if (review?.disposition !== 'complete' || review.candidateRefs?.length !== set.candidates.length ||
+        set.candidates.some(c => !review.candidateRefs.some(ref => sameRef(ref, c)))) {
+      throw new Error('Frozen concept set differs from reviewed candidate versions');
+    }
     for(const candidate of set.candidates) {
       const matches = renders.filter(render => sameRef(render.payload, candidate));
       if(matches.length !== 1) throw new Error(`Concept ${candidate.id}@${candidate.version} is not a current render artifact`);
       const { kind, payload } = matches[0];
-      if(payload.image?.digest!==candidate.image.digest||payload.image?.path!==candidate.image.path) throw new Error(`Concept ${candidate.id} changed after its render artifact was frozen`);
+      if(stableJson(payload)!==stableJson(candidate)) throw new Error(`Concept ${candidate.id} changed after its render artifact was frozen`);
       await verifyImage(run,kind,candidate);
     }
-    return set;
   }
   async function verifyGallery(run,payload,set) {
     const root=await rootFor(run),{realRoot,realCandidate}=await insideRoot(root,payload.path);
@@ -230,10 +264,10 @@ export function createCreativeHostApi({engine,artifactRootForRun,hasImageProvide
     if (typeof input?.projectId !== 'string' || !input.projectId.trim()) {
       throw new Error(`${graph.id}@${graph.version} requires projectId`);
     }
-    return await services.getProjectConfig?.(input.projectId) ?? {};
+    return await getProjectConfig?.(input.projectId) ?? {};
   }
 
-  async function requireDecisionEvidence(run,nodeId,outcome,decisions) {
+  async function requireDecisionEvidence(run,nodeId,outcome,decisions,artifacts) {
     const node=run.graph.nodes.find(item=>item.id===nodeId);
     if(!node||node.type!=='decision') throw new Error('Decision evidence requested for a non-decision node');
     const prior=decisions??await engine.listDecisions({runId:run.id});
@@ -319,6 +353,7 @@ export function createCreativeHostApi({engine,artifactRootForRun,hasImageProvide
       createArtifactLineage(run).submission('shortlist-ui-candidates',{ui_candidate_shortlist:shortlist});
     }
     if(nodeId==='select-final-ui'&&outcome==='selected') {
+      selectedFinalist(run, artifacts);
       const route=run.nodeStates['prototype-route']?.outcome;
       const evidence=route==='direct'?latestPayload(run,'record-no-prototype','ui_no_prototype_record'):route==='prototype'?latestPayload(run,'compare-prototypes','ui_prototype_comparison'):null;
       if(!evidence) throw new Error('Final UI selection requires the route-specific direct rationale or completed prototype comparison');
@@ -329,6 +364,7 @@ export function createCreativeHostApi({engine,artifactRootForRun,hasImageProvide
       if(!finalists||finalists.candidateRefs?.length!==2||refId(finalists.candidateRefs[0])===refId(finalists.candidateRefs[1])&&finalists.candidateRefs[0]?.version===finalists.candidateRefs[1]?.version) throw new Error('Prototype route requires exactly two distinct pinned finalists');
     }
     const gates={
+      'accept-brand-foundation':{ready:['brand_foundation_review','review-brand-foundation','accepted']},
       'brand-disposition':{ready:['brand_review','brand-review','accepted']},
       'web-design-disposition':{ready:['web_design_review','fidelity-review','complete']},
       'saas-disposition':{ready:['saas_design_review','saas-independent-review','complete']},
@@ -385,7 +421,7 @@ export function createCreativeHostApi({engine,artifactRootForRun,hasImageProvide
         assertCreativeArtifact(/^concept_image_\d\d$/.test(artifact.kind)?'concept_candidate':artifact.kind,payload,{ requireContractPins: pinnedVisual(run.graph) });
         if(/^concept_image_\d\d$/.test(artifact.kind)) await verifyImage(run,artifact.kind,payload);
         if(artifact.kind==='concept_set') {
-          for(const candidate of payload.candidates) await verifyImage(run,'concept_set',candidate);
+          await verifyFrozenSet(run, payload);
         }
         if(artifact.kind==='concept_gallery') {
           const set=latestPayload(run,'freeze-concept-set','concept_set');
@@ -456,17 +492,9 @@ export function createCreativeHostApi({engine,artifactRootForRun,hasImageProvide
           const value=payload[field];
           for(const ref of Array.isArray(value)?value:[value]) await verifyRef(run,ref,kind,{actor});
         }
-        if(['brand_baseline','brand_foundation_package','design_baseline','campaign_final_package','minor_ui_design_package','product_design_direction','ui_candidate_set','ui_design_selection'].includes(artifact.kind)) {
-          const decisionByKind={
-            brand_baseline:run.graph.id==='brand-asset-adoption'?{decisionNode:'adopt-brand-assets',outcome:'adopt'}:{decisionNode:'brand-disposition',outcome:'ready'}, design_baseline:{decisionNode:'system-disposition',outcome:'accepted'},
-            brand_foundation_package:{decisionNode:'accept-brand-foundation',outcome:'ready'},
-            campaign_final_package:{decisionNode:'campaign-disposition',outcome:'ready'}, minor_ui_design_package:{decisionNode:'minor-disposition',outcome:'accepted'},
-            product_design_direction:{decisionNode:'promote-directions'}, ui_candidate_set:{decisionNode:'candidate-disposition',outcome:'ready'},
-            ui_design_selection:{decisionNode:'select-final-ui',outcome:'selected'},
-          };
-          const {decisionNode,outcome}=decisionByKind[artifact.kind];
-          const expected=await requireDecision(run,decisionNode,outcome),actual=artifact.kind==='brand_foundation_package'?payload.acceptanceDecisionRef:payload.decisionRef;
-          if(!isRef(actual)||refId(actual)!==expected.id||actual.version!==expected.version) throw new Error(`${artifact.kind} must reference the exact accepted decision record`);
+        const publication = publicationGate(run, artifact.kind);
+        if (publication) {
+          checkPublicationDecision(run, artifact.kind, payload, await engine.listDecisions({ runId: run.id }), publication);
         }
   }
 
@@ -520,14 +548,6 @@ export function createCreativeHostApi({engine,artifactRootForRun,hasImageProvide
           if(!ref) throw new Error(`Review omits candidate ${row.payload.id}@${row.payload.version}`);
           if(review.disposition==='complete') await verifyImage(run,row.node.id,row.payload);
         }
-      }
-      if(nodeId==='freeze-concept-set') {
-        const review=latestPayload(run,'review-set','concept_set_review'),set=payloads.concept_set;
-        if(review?.disposition!=='complete') throw new Error('A canonical concept set can only be frozen after a complete review');
-        if(!set||set.requestedCount!==requestedCount(run)||set.candidates.length!==requestedCount(run)) throw new Error('Frozen concept set must match the requested cardinality');
-        const refs=asRefs(set.candidates).map(item=>`${item.id}@${item.version}`).sort();
-        if(refs.join('|')!==review.candidateRefs.map(item=>`${refId(item)}@${item.version}`).sort().join('|')) throw new Error('Frozen concept set differs from reviewed candidate versions');
-        await Promise.all(set.candidates.map(candidate=>verifyImage(run,'concept_set',candidate)));
       }
       if(nodeId==='pin-review-subject') {
         const subject=enrichedPayloads.review_subject;
@@ -690,7 +710,13 @@ export function createCreativeHostApi({engine,artifactRootForRun,hasImageProvide
     if(graphId==='minor-ui-change'&&(!isRef(input.designBaselineRef)||!isRef(input.requirementsRef))) throw new Error('Minor UI change needs exact pinned designBaselineRef and requirementsRef');
     if(graphId==='product-design-discovery'&&!isRef(input.requirementsRef)) throw new Error('Product design discovery needs an exact pinned requirementsRef');
     if(graphId==='ui-candidate-sprint') { const direction=await inputArtifact(input,'productDesignDirectionRef','product_design_direction',{run,actor}); if(enrich) input.product_design_direction=direction.payload; }
-    if(graphId==='ui-prototype-experiment') { const set=await inputArtifact(input,'uiCandidateSetRef','ui_candidate_set',{run,actor}); if(enrich) input.ui_candidate_set=set.payload; }
+    if (graphId === 'ui-prototype-experiment') {
+      const set = await inputArtifact(input, 'uiCandidateSetRef', 'ui_candidate_set', { run, actor });
+      if (enrich) input.ui_candidate_set = set.payload;
+      else if (stableJson(input.ui_candidate_set) !== stableJson(set.payload)) {
+        throw new Error('Saved UI finalist set differs from the trusted upstream artifact');
+      }
+    }
   }
 
   async function validateRun({run,decisions}={}) {
@@ -709,7 +735,23 @@ export function createCreativeHostApi({engine,artifactRootForRun,hasImageProvide
     const collectRefs=(value,key='',pathName='')=>{
       if(Array.isArray(value)) { value.forEach((item,index)=>collectRefs(item,key,`${pathName}[${index}]`)); return; }
       if(!value||typeof value!=='object') return;
-    if(/Refs?$/.test(key)&&isRef(value)) { currentRefs.set(`${value.kind??''}:${refId(value)}@${value.version}:${value.digest??''}`,{ref:value,path:pathName}); return; }
+      if (run.graph.id === 'ui-prototype-experiment') {
+        // The immutable upstream set owns its internal lineage. G12 pins its own decision separately.
+        if (pathName === 'input.ui_candidate_set') return;
+        if (['candidateRef', 'candidateRefs', 'selectedCandidateRef'].includes(key) &&
+            run.input.ui_candidate_set?.candidateRefs?.some(ref => sameRef(ref, value) &&
+              ref.digest === value.digest && ref.kind === value.kind)) return;
+      }
+      // Minor changes pin these identities at admission. Lineage checks the task's copy against those inputs.
+      if (run.graph.id === 'minor-ui-change' && !value.kind && !value.digest && (
+        (pathName.endsWith('ui_change_context.briefRef') && sameRef(value,run.input.creative_brief)) ||
+        (['designBaselineRef','requirementsRef'].includes(key) &&
+          (pathName === 'input.'+key || pathName.endsWith('ui_change_context.'+key)) && sameRef(value,run.input[key]))
+      )) return;
+      if (run.graph.id === 'ui-prototype-experiment' && ['candidateSetRef','uiCandidateSetRef'].includes(key) && !value.kind) {
+        value = { ...value, kind: 'ui_candidate_set' };
+      }
+      if(/Refs?$/.test(key)&&isRef(value)) { currentRefs.set(`${value.kind??''}:${refId(value)}@${value.version}:${value.digest??''}`,{ref:value,path:pathName}); return; }
       for(const [childKey,child] of Object.entries(value)) collectRefs(child,childKey,pathName?`${pathName}.${childKey}`:childKey);
     };
     collectRefs(run.input,'input','input');
@@ -740,7 +782,15 @@ export function createCreativeHostApi({engine,artifactRootForRun,hasImageProvide
             assertCreativeArtifact(/^concept_image_\d\d$/.test(kind)?'concept_candidate':kind,payload,{ requireContractPins: pinnedVisual(run.graph) });
             if (current && state.output?.creativeArtifacts?.[kind]) validatedSubjectRefs.push({id:refId(payload),version:payload.version,kind});
           } catch(error) { addIssue('artifact-schema-invalid',`nodeStates.${node.id}.attempts.current.output.creativeArtifacts.${kind}`,String(error.message??error),'Repair the payload and submit a new artifact version.'); }
-          collectRefs(payload,kind,`nodeStates.${node.id}.output.${kind}`);
+          const publication = publicationGate(run, kind);
+          if (publication) {
+            try { checkPublicationDecision(run, kind, payload, decisions, publication); }
+            catch (error) { addIssue('publication-decision-invalid', `nodeStates.${node.id}.output.${kind}`, error.message, 'Restore the publication for the exact current decision.'); }
+          }
+          // A publication's decision reference is resolved above against the decision ledger.
+          const refFields = publication ? { ...payload } : payload;
+          if (publication) delete refFields[publication.field ?? 'decisionRef'];
+          collectRefs(refFields,kind,`nodeStates.${node.id}.output.${kind}`);
         }
         try { lineage.submission(node.id,Object.fromEntries((node.produces??[]).filter(kind=>payloads[kind]).map(kind=>[kind,payloads[kind]]))); }
         catch(error) { addIssue('artifact-lineage-invalid',`nodeStates.${node.id}.output`,String(error.message??error),'Rerun the producer with references to the exact current upstream artifacts.'); }
@@ -748,7 +798,7 @@ export function createCreativeHostApi({engine,artifactRootForRun,hasImageProvide
           for(const kind of node.produces??[]) {
             const payload=payloads[kind]; if(!payload) continue;
             if(/^concept_image_\d\d$/.test(kind)) await verifyImage(run,kind,payload);
-            if(kind==='concept_set') for(const candidate of payload.candidates??[]) await verifyImage(run,kind,candidate);
+            if(kind==='concept_set') await verifyFrozenSet(run, payload);
             if(kind==='concept_gallery') await verifyGallery(run,payload,latestPayload(run,'freeze-concept-set','concept_set'));
             if(kind==='logo_candidate_set') for(const candidate of payload.candidates??[]) await verifyBrandSvg(run,candidate);
             if(kind==='brand_identity_kit') for(const asset of payload.assetRefs??[]) {
@@ -757,6 +807,17 @@ export function createCreativeHostApi({engine,artifactRootForRun,hasImageProvide
             }
           }
         } catch(error) { addIssue('artifact-bytes-invalid',`nodeStates.${node.id}.artifacts`,String(error.message??error),'Restore trusted artifact bytes or resubmit from the configured artifact store.'); }
+        if (node.id === 'review-brand-foundation') {
+          const report = payloads.brand_foundation_review;
+          const authors = [...new Set(node.independentOf.flatMap(id =>
+            (run.nodeStates[id]?.attempts ?? []).map(item => item.actor?.executionId).filter(Boolean)))].sort();
+          if (!attempt.actor?.executionId || !authors.length || authors.includes(attempt.actor.executionId) ||
+              report?.reviewerExecutionId !== attempt.actor.executionId ||
+              !Array.isArray(report?.subjectAuthorExecutionIds) || stableJson([...report.subjectAuthorExecutionIds].sort()) !== stableJson(authors)) {
+            addIssue('foundation-review-invalid', 'nodeStates.review-brand-foundation.output',
+              'Brand foundation review must identify its independent reviewer and actual authors.', 'Rerun the review against the current foundation.');
+          }
+        }
         if(node.id==='disposition') {
           const report=payloads.design_review,subject=latestPayload(run,'pin-review-subject','review_subject');
           const visual=latestPayload(run,'visual-review','visual_review_findings'),behavior=latestPayload(run,'behavior-review','behavior_review_findings');
@@ -794,7 +855,7 @@ export function createCreativeHostApi({engine,artifactRootForRun,hasImageProvide
         if(!decision) { addIssue('decision-record-mismatch',`nodeStates.${node.id}.outcome`,'Current route has no matching persisted decision record.','Restore the current decision record or reapply the decision through the trusted wrapper.'); continue; }
         try {
           lineage.decision(node.id,state.outcome);
-          const currentEvidence=await requireDecisionEvidence(run,node.id,state.outcome,decisions);
+          const currentEvidence=await requireDecisionEvidence(run,node.id,state.outcome,decisions,decision.artifacts);
           if(stableJson(currentEvidence)!==stableJson(decision.evidence??[])) throw new Error('Persisted decision evidence no longer matches current trusted evidence');
           collectRefs(decision.evidence??[],'evidence',`decisions.${decision.id}.evidence`);
         } catch(error) { addIssue('decision-evidence-invalid',`decisions.${decision.id}.evidence`,String(error.message??error),'Restore trusted current evidence or rerun the decision with its required evidence.'); }
@@ -877,7 +938,7 @@ export function createCreativeHostApi({engine,artifactRootForRun,hasImageProvide
         }
       }
       if(nodeId==='adopt-brand-assets'&&(actor.kind!=='human'||!actor.roles.includes('human-owner'))) throw new Error('Formal brand asset adoption requires an authenticated human owner');
-      const evidence=await requireDecisionEvidence(run,nodeId,outcome);
+      const evidence=await requireDecisionEvidence(run,nodeId,outcome,undefined,rest.artifacts);
       if(nodeId==='g3'&&actor.kind==='agent') {
         const audit=latestPayload(run,'design-audit','visual_audit');
         if(!evidence.some(item=>item.kind!=='approved_visual_audit'&&item.subjectRefs?.some(ref=>sameRef(ref,audit)))) {
@@ -895,7 +956,7 @@ export function createCreativeHostApi({engine,artifactRootForRun,hasImageProvide
       if(actor.kind!=='human'||!actor.roles.includes('human-owner')) throw new Error('Human owner decision required');
       if(nodeId==='adopt-brand-assets'&&(actor.kind!=='human'||!actor.roles.includes('human-owner'))) throw new Error('Formal brand asset adoption requires an authenticated human owner');
       const decisions=await engine.listDecisions({runId});
-      const evidence=await requireDecisionEvidence(run,nodeId,outcome,decisions);
+      const evidence=await requireDecisionEvidence(run,nodeId,outcome,decisions,rest.artifacts);
       const expectedRunDigest=snapshotDigest(run);
       return engine.resolveHumanGate({runId,nodeId,actor,outcome,...rest,evidence,expectedRunDigest});
     },

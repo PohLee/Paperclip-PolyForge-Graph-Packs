@@ -15,11 +15,11 @@ import { egmConverged, validateEgmReport, checkCouncilManifest, checkCouncilSubj
 import { productCouncilRoles } from '../target-workflow-graphs.mjs';
 
 import {
-  assertCurrentPull, assertVerificationRoute, assessImplementationRisk, reviewPasses, samePins,
+  assertCurrentPull, assessImplementationRisk, reviewPasses, samePins,
   technicalValidators, technicalVersions, validateTechnicalInputs, checkModernizeBasis, checkCompatibilityProof,
   checkDesignBasis, checkDesignReadback, checkLeadHandoff
 } from './technical-workflow.mjs';
-import { checkQaApprovalSubjects, checkVerificationEvidence, compatibilityReview, independentReview } from './verification-evidence.mjs';
+import { checkQaApprovalSubjects, checkQaRoute, checkReviewAuthors, checkVerificationEvidence, compatibilityReview, independentReview } from './verification-evidence.mjs';
 
 import { architectureDesignVersions, automatedVerificationVersion, retrospectiveSources } from '../target-technical-graphs.mjs';
 import { assessW4ImplementationRisk, automationMode, canAgentApproveMerge, mergeEvidenceComplete } from './technical-workflow.mjs';
@@ -209,22 +209,9 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
         break;
       }
       case 'acceptance-gate':
-      case 'verification-exception': {
-        const manifest = read('verify-head', 'verification_manifest');
-        const exception = nodeId === 'verification-exception';
-        // The owner's hold can stop a run whose QA candidate is unavailable.
-        // Core still authenticates the decision and binds its required evidence.
-        if (exception && outcome === 'hold' && !manifest) break;
-        if (manifest && independentReview(run) && !exception && outcome === 'accept') {
-          checkVerificationEvidence(run, 'verification_manifest', manifest, latestPayload);
-        }
-        assertVerificationRoute(manifest, outcome, exception, compatibilityReview(run));
-        if (exception && outcome === 'accept' && (actor.kind !== 'human' || !actor.roles.includes('human-owner') ||
-          !evidence.some(item => item.kind === 'acceptance_exception' && item.reason && item.risk))) {
-          throw new Error('Verification exception requires owner evidence with reason and risk');
-        }
+      case 'verification-exception':
+        checkQaRoute(run, nodeId, outcome, actor, evidence, latestPayload);
         break;
-      }
       case 'egm-route':
         if (outcome === 'pass') equal(read('comprehension-review', 'implementation_egm')?.passed, true);
         if (outcome === 'rework' && run.nodeStates[nodeId].reworkCount >= 2) throw new Error('Escalate nonconvergent implementation EGM');
@@ -262,6 +249,7 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
           }
           const snapshot = await inspectPull(run);
           const context = read('prepare-g5', 'merge_context');
+          if (automatedMerge(run) && actor.kind === 'agent') checkReviewAuthors(run, snapshot.authorAgentId);
           const project = automatedMerge(run) ? await projectConfig(run) : {};
           const current = context && await mergeContext(run, context.modelRisk, snapshot, project);
           if (!context || stableJson(context.risk) !== stableJson(current)) {
@@ -487,7 +475,7 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
         if (interaction) {
           const source = interaction.sourceRunId && await engine.getRun(interaction.sourceRunId);
           const node = source?.nodeStates['design-interaction'];
-          const design = node?.attempts.at(-1)?.output?.creativeArtifacts?.interaction_design;
+          const design = node && currentNodePayload(source, 'design-interaction', 'interaction_design', 'creativeArtifacts');
           if (!design || source.packId !== 'creative-team' || source.graph.id !== 'pre-g2-interaction' ||
             source.status !== 'completed' || node.status !== 'completed' ||
             source.input.projectId !== run.input.projectId || source.input.paperclipCompanyId !== run.input.paperclipCompanyId ||
@@ -563,7 +551,7 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
             checkDesignReadback(payload, latestPayload(run, 'draft-technical-design', 'technical_specs').specs);
           }
           if (leadImplementation(run) && run.graph.version === '0.1.11' && kind === 'implementation_pr') checkLeadHandoff(payload, attempt.actor.id);
-          if (independentReview(run)) checkVerificationEvidence(run, kind, payload, latestPayload);
+          if (run.graph.id === 'verification' && pinnedTechnicalRun(run)) checkVerificationEvidence(run, kind, payload, latestPayload);
           if (kind === 'retro_report' && retrospective(run)) checkRetroPrinciples(run, payload);
           validatedSubjectRefs.push({id:payload.id ?? payload.artifactId,version:payload.version,kind}); currentPayloads.set(`${node.id}:${kind}`,payload);
         }
@@ -576,6 +564,23 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
         const matching=decisions.filter(item=>item.id===decisionId&&item.runId===run.id&&item.nodeId===node.id&&item.status==='decided'&&item.outcome===state.outcome);
         if(!attempt||matching.length!==1) { addIssue('decision-record-mismatch',`nodeStates.${node.id}.outcome`,'Current route does not have exactly one matching persisted decision record for this run.','Restore the matching decision record or reapply the decision through the trusted wrapper.'); continue; }
         try {
+          if (run.graph.id === 'verification' && pinnedTechnicalRun(run) && state.status === 'completed' &&
+              ['acceptance-gate', 'verification-exception'].includes(node.id) && state.outcome !== 'human') {
+            checkQaRoute(run, node.id, state.outcome, matching[0].actor, matching[0].evidence, latestPayload);
+          }
+          if (automatedMerge(run) && node.id === 'g5' && state.status === 'completed' && state.outcome === 'accept') {
+            const approver = matching[0].actor;
+            if (approver?.kind === 'agent') {
+              const context = latestPayload(run, 'prepare-g5', 'merge_context');
+              if (!context?.risk || context.authorAgentId !== context.risk.authorAgentId ||
+                  !canAgentApproveMerge(approver, run.mode, context.risk)) {
+                throw new Error('The recorded G5 agent is ineligible for the saved PR, risk and mode');
+              }
+              checkReviewAuthors(run, context.risk.authorAgentId);
+            } else if (approver?.kind !== 'human' || !approver.roles?.includes('human-owner')) {
+              throw new Error('G5 requires a recorded approver identity');
+            }
+          }
           if (independentReview(run) && state.status === 'completed' && state.outcome === 'accept' &&
               ['acceptance-gate', 'g5'].includes(node.id)) {
             checkQaApprovalSubjects(run, node.id, matching[0].evidence, latestPayload(run, 'verify-head', 'verification_manifest'));
@@ -594,6 +599,7 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
     validateRun,
     async startRun(args) {
       if(args.packId!=='adlc') throw new Error('ADLC packId is required');
+      if (args.packVersion && args.packVersion !== pack.version) throw new Error('Select the ADLC host adapter for the requested pack version');
       const actor=await trustedActor(args.actor,{operation:'startRun',graphId:args.graphId});
       const { admission: _callerAdmission, ...request } = args;
       request.graphVersion ??= targetEntryVersion(pack, args.graphId, args.input);

@@ -69,4 +69,4 @@ const parent = (version, packVersion) => ({
   edges: [edge('foundation', 'foundation-composed')],
 });
 
-export const compositionGraphs = [child, parent('1.0.5', '0.3.11'), parent('1.0.4', '0.3.10'), parent('1.0.3', '0.3.9'), parent('1.0.2', '0.3.8'), parent('1.0.1', '0.3.7'), parent('1.0.0', '0.3.6')];
+export const compositionGraphs = [child, parent('1.0.6', '0.3.12'), parent('1.0.5', '0.3.11'), parent('1.0.4', '0.3.10'), parent('1.0.3', '0.3.9'), parent('1.0.2', '0.3.8'), parent('1.0.1', '0.3.7'), parent('1.0.0', '0.3.6')];

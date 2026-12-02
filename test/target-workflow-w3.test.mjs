@@ -147,6 +147,11 @@ test('versionless starts validate the first Graph while explicit versions stay p
     resolveActor: ({ claimedActor }) => claimedActor, runValidationDigest: () => 'digest' });
   const args = { packId: 'adlc', actor: { kind: 'agent', id: 'pe', executionId: 'execution', roles: ['principal-engineer'] } };
   await assert.rejects(api.startRun({ ...args, graphId: 'bug-fast-lane' }), /contract_pins/);
+  const contract_pins = ['product', 'technical'].map(section => ({ contractId: 'C1', section, commit: 'a'.repeat(40) }));
+  for (const [graphId, input] of [['bug-fast-lane', { contract_pins }], ['code-delivery', { contract_pins, implementation_merge_request: {} }]]) {
+    assert.equal((await api.startRun({ ...args, graphId, input })).graphVersion, '0.1.1');
+  }
+  await assert.rejects(api.startRun({ ...args, graphId: 'implementation', packVersion: '0.3.2' }), /host adapter/);
   const legacy = pack.graphs.find(item => item.id === 'implementation');
   const request = await api.startRun({ ...args, graphId: 'implementation' });
   assert.equal(request.graphVersion, undefined);

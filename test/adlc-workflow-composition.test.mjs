@@ -1,9 +1,10 @@
 import test from 'node:test';
+import { coreModule } from './core-module.mjs';
 import assert from 'node:assert/strict';
-import { GraphEngine, MemoryStore, createWorkflowRuntime, runValidationDigest } from '../../Paperclip-PolyForge-Graph/src/core/index.mjs';
-import { validateWorkflowInput } from '../../Paperclip-PolyForge-Graph/src/core/workflow-contracts.mjs';
-import { createPackHostAdapterRegistry } from '../../Paperclip-PolyForge-Graph/src/plugin/pack-host-support.mjs';
-import { packDigest } from '../../Paperclip-PolyForge-Graph/src/plugin/pack-snapshot.mjs';
+const { GraphEngine, MemoryStore, createWorkflowRuntime, runValidationDigest } = await import(coreModule('src/core/index.mjs'));
+const { validateWorkflowInput } = await import(coreModule('src/core/workflow-contracts.mjs'));
+const { createPackHostAdapterRegistry } = await import(coreModule('src/plugin/pack-host-support.mjs'));
+const { packDigest } = await import(coreModule('src/plugin/pack-snapshot.mjs'));
 import { createAdlcHostApi } from '../packs/adlc/runtime/host-api.mjs';
 import { pack } from '../packs/adlc/index.mjs';
 
@@ -55,7 +56,7 @@ function makeHarness() {
 test('ADLC contracts use workflowInput business fields and leave legacy graph contracts unchanged', async () => {
   const engine = new GraphEngine({ store: new MemoryStore() });
   await engine.registerPack(pack);
-  assert.equal(pack.version, '0.3.26');
+  assert.equal(pack.version, '0.3.27');
   assert.equal(pack.compatibility.requiredCapabilities['workflow-composition'], '^1.0.0');
   assert.equal(pack.graphs.find(graph => graph.id === 'request-triage').workflowContract, undefined);
   assert.equal(pack.graphs.find(graph => graph.id === 'system-architecture').evidenceInputSource, undefined);

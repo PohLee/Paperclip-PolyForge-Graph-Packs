@@ -4,9 +4,9 @@ The official collection exports independently versioned Packs for [PolyForge Gra
 
 | Pack | Version | Scope |
 | --- | --- | --- |
-| [ADLC](packs/adlc/README.md) | `adlc@0.3.26` | Product discovery through observed software release and monitoring |
+| [ADLC](packs/adlc/README.md) | `adlc@0.3.27` | Product discovery through observed software release and monitoring |
 | [Marketing](packs/marketing/README.md) | `marketing@0.0.7` | Acquisition planning and sourced outcome review |
-| [ADLC Creative Team](packs/adlc-creative-team/README.md) | `creative-team@0.3.11` | Creative intake, brand strategy, naming, logo, identity, guidelines, packaging, rollout, concept and design workflows |
+| [ADLC Creative Team](packs/adlc-creative-team/README.md) | `creative-team@0.3.12` | Creative intake, brand strategy, naming, logo, identity, guidelines, packaging, rollout, concept and design workflows |
 
 ```js
 import { packs, packCatalog } from '@paperclip-polyforge/packs';
@@ -15,6 +15,8 @@ for (const pack of packs) await engine.registerPack(pack);
 ```
 
 For deployments that retain installed releases, opt into `@paperclip-polyforge/packs/catalog` (or `./catalog.mjs`). Its explicit allowlist includes available immutable ADLC `0.2.0`, `0.2.1`, `0.2.3`, `0.2.4`, `0.2.5`; Marketing `0.0.1`, `0.0.3`, `0.0.4`; and Creative Team `0.1.0`, `0.2.0`, `0.3.1`, `0.3.2` payloads alongside the latest source Packs. Missing complete `dist` releases are skipped; incomplete or digest-mismatched release files fail loading. The regular `index.mjs` exports remain latest-source only. Register all catalog entries to keep enabled and running pinned versions available after an upgrade.
+
+On a clean install, the catalog exposes the current source Packs. Installed historical releases are optional. To resume or start a retained composed parent, install its exact child release and matching trusted adapter and enable the matching Pack version for the company. For a new run, start the current parent version in the enabled Pack. Older parent definitions keep their original child pins.
 
 Each Pack has its own version, `compatibility` contract, content digest, release artifact, and `packId/vVersion` tag. `node scripts/build-pack.mjs <id>` writes a deterministic payload to `dist/<id>/<version>/pack.json` and verifies `release.digest`. After reviewing and committing a package, `node scripts/tag-pack.mjs <id>` creates its annotated tag; it never pushes. `npm run build:roles` refreshes source role documents. `npm test` runs the combined root and Creative Team suites.
 

@@ -94,7 +94,7 @@ function rasterMime(bytes) {
 }
 
 function verifyPng(bytes, width, height) {
-  let offset = 8, sawHeader = false, sawPalette = false, sawIdat = false, sawEnd = false, colorType = -1, bitDepth = -1; const compressed = [];
+  let offset = 8, sawHeader = false, sawPalette = false, sawIdat = false, endedIdat = false, sawEnd = false, colorType = -1, bitDepth = -1; const compressed = [];
   while (offset + 12 <= bytes.length) {
     const length = bytes.readUInt32BE(offset), type = bytes.toString('ascii', offset + 4, offset + 8), end = offset + 12 + length;
     if (end > bytes.length) throw new TypeError('truncated PNG chunk');
@@ -107,9 +107,11 @@ function verifyPng(bytes, width, height) {
       sawHeader = true;
     }
     if (type === 'PLTE') sawPalette = true;
-    if (type === 'IDAT') sawIdat = true;
-    else if (sawIdat && type !== 'IEND') throw new TypeError('PNG IDAT chunks must be contiguous');
-    if (type === 'IDAT') compressed.push(bytes.subarray(offset + 8, offset + 8 + length));
+    if (type === 'IDAT') {
+      if (endedIdat) throw new TypeError('PNG IDAT chunks must be contiguous');
+      sawIdat = true;
+      compressed.push(bytes.subarray(offset + 8, offset + 8 + length));
+    } else if (sawIdat) endedIdat = true;
     if (type === 'IEND') { if (length !== 0 || end !== bytes.length) throw new TypeError('invalid PNG end chunk'); sawEnd = true; break; }
     offset = end;
   }

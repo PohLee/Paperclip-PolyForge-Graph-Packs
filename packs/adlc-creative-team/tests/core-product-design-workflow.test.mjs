@@ -20,8 +20,8 @@ async function fixture(externals=[]) {
   const engine=new GraphEngine({availableCapabilities:capabilities}); await engine.registerPack(pack);
   const api=createCreativeHostApi({engine,resolveActor:({claimedActor})=>claimedActor,
     loadExternalArtifact:async({ref,kind})=>rows.get(`${kind}:${ref.id}@${ref.version}`),
-    resolveDecisionEvidence:async({run,requiredKinds})=>{
-      const row=run.graph.nodes.flatMap(node=>(run.nodeStates[node.id]?.attempts??[]).flatMap(attempt=>(attempt.artifacts??[]).map(item=>({item,attempt})))).at(-1);
+    resolveDecisionEvidence:async({run,node,requiredKinds})=>{
+      const row=run.graph.nodes.slice(0,run.graph.nodes.findIndex(item=>item.id===node.id)).flatMap(node=>(run.nodeStates[node.id]?.attempts??[]).flatMap(attempt=>(attempt.artifacts??[]).map(item=>({item,attempt})))).at(-1);
       if(!row) return [];
       return requiredKinds.map(kind=>({kind,payload:{kind},sourceRef:{id:row.item.id,version:row.item.version,kind:row.item.kind}}));
     }});
@@ -31,13 +31,13 @@ async function submit(api,run,node,payload) {
   const kind=node.produces[0];
   return api.submitNode({runId:run.id,nodeId:node.id,actor:actor(node.role),artifacts:[{id:payload.id,version:payload.version,kind}],payloads:{[kind]:payload}});
 }
-async function complete(run,engine,api,payloadFor,outcomeFor) {
+async function complete(run,engine,api,payloadFor,outcomeFor,artifactsFor = () => []) {
   for(let turn=0;turn<80;turn++) {
     const state=await engine.getRun(run.id); if(state.status!=='running') return state;
     const ready=await engine.getReadyNodes(run.id); assert.ok(ready.length,`no ready node at ${turn}`);
     for(const node of ready) {
       if(node.type==='task') await submit(api,run,node,await payloadFor(node,await engine.getRun(run.id)));
-      else if(node.type==='decision') await api.decideNode({runId:run.id,nodeId:node.id,actor:owner(node.role),outcome:outcomeFor(node),reason:'Pinned test evidence supports this route.'});
+      else if(node.type==='decision') await api.decideNode({runId:run.id,nodeId:node.id,actor:owner(node.role),outcome:outcomeFor(node),artifacts:artifactsFor(node),reason:'Pinned test evidence supports this route.'});
       else await api.submitNode({runId:run.id,nodeId:node.id,actor:owner('human-owner')});
     }
   }
@@ -58,6 +58,14 @@ test('G09 completes through the wrapper and rejects a stale evaluation lineage',
   };
   const state=await complete(run,engine,api,payloadFor,node=>node.id==='minor-disposition'?'accepted':'');
   assert.equal(state.status,'completed');
+  const decisions = await engine.listDecisions({runId:run.id});
+  assert.deepEqual((await api.validateRun({run:state,decisions})).issues, []);
+  const changed = structuredClone(state);
+  const packageState = changed.nodeStates['publish-minor-change'];
+  for (const output of [packageState.output, packageState.attempts.at(-1).output]) {
+    output.creativeArtifacts.minor_ui_design_package.decisionRef.version = 'different-timestamp';
+  }
+  assert.ok((await api.validateRun({run:changed,decisions})).issues.some(issue=>issue.code==='publication-decision-invalid'));
   const bad=await api.startRun({packId:pack.id,packVersion:pack.version,graphId:'minor-ui-change',mode:'manual',actor:owner('design-director'),input:{creative_brief:brief,designBaselineRef:ref('baseline'),requirementsRef:ref('requirements')}});
   const node=(await engine.getReadyNodes(bad.id))[0];
   await assert.rejects(submit(api,bad,node,{id:'context',version:'1',briefRef:brief,designBaselineRef:ref('wrong'),requirementsRef:ref('requirements')}),/exact baseline/);
@@ -133,13 +141,76 @@ test('G12 completes through the wrapper and rejects prototype routing without tw
     if(node.id==='pin-ui-shortlist') return {id:'finalists',version:'1',candidateSetRef:setRef,candidateRefs:set.candidateRefs,criteria:['fit']};
     if(node.id==='prototype-a'||node.id==='prototype-b') return {id:node.id,version:'1',candidateRef:set.candidateRefs[node.id==='prototype-a'?0:1],prototypeRef:ref(node.id),evaluationTasks:['task']};
     if(node.id==='compare-prototypes') return {id:'comparison',version:'1',candidateRefs:set.candidateRefs,prototypeRefs:[ref('prototype-a'),ref('prototype-b')],criteria:['fit'],findings:[],reviewerExecutionId:'exec-design-researcher'};
-    return {id:'selection',version:'1',selectedCandidateRef:set.candidateRefs[0],candidateSetRef:setRef,selectionEvidenceRef:ref('comparison'),decisionRef:ref(decision?.id,decision?.at)};
+    const selected = {id:'selection',version:'1',selectedCandidateRef:set.candidateRefs[0],candidateSetRef:setRef,selectionEvidenceRef:ref('comparison'),decisionRef:ref(decision?.id,decision?.at)};
+    await assert.rejects(submit(api,run,node,{...selected,selectedCandidateRef:set.candidateRefs[1]}), /differs from the selected decision artifact/);
+    return selected;
   };
-  assert.equal((await complete(run,engine,api,payloadFor,node=>node.id==='prototype-route'?'prototype':node.id==='select-final-ui'?'selected':'')).status,'completed');
+  const final = await complete(run, engine, api, payloadFor,
+    node => node.id === 'prototype-route' ? 'prototype' : 'selected',
+    node => node.id === 'select-final-ui' ? [set.candidateRefs[0]] : []);
+  assert.equal(final.status, 'completed');
+  const decisions = await engine.listDecisions({ runId: run.id });
+  assert.deepEqual((await api.validateRun({ run: final, decisions })).issues, []);
+  const altered = structuredClone(final);
+  altered.input.ui_candidate_set.candidateRefs[1].version = 'other';
+  assert.ok((await api.validateRun({ run: altered, decisions })).issues.some(issue => issue.code === 'start-input-invalid'));
+  const selected = decisions.find(row => row.nodeId === 'select-final-ui');
+  selected.artifacts = [set.candidateRefs[1]];
+  const wrong = await api.validateRun({ run: final, decisions });
+  assert.ok(wrong.issues.some(issue => issue.code === 'publication-decision-invalid'));
+  selected.artifacts = [];
+  const missing = await api.validateRun({ run: final, decisions });
+  assert.ok(missing.issues.some(issue => issue.code === 'decision-evidence-invalid' && issue.message.includes('exactly one')));
   const one={...set,id:'one-set',candidateRefs:[ref('frozen-a1')]},oneRow=external('ui_candidate_set',one),badFixture=await fixture([oneRow]);
   const oneRef={id:oneRow.id,version:oneRow.version,kind:oneRow.kind,digest:oneRow.digest};
   const bad=await badFixture.api.startRun({packId:pack.id,packVersion:pack.version,graphId:'ui-prototype-experiment',mode:'manual',actor:owner('design-director'),input:{creative_brief:brief,uiCandidateSetRef:oneRef}});
   const pin=(await badFixture.engine.getReadyNodes(bad.id))[0]; await submit(badFixture.api,bad,pin,{id:'finalists',version:'1',candidateSetRef:oneRef,candidateRefs:one.candidateRefs,criteria:['fit']});
   await assert.rejects(badFixture.api.decideNode({runId:bad.id,nodeId:'prototype-route',actor:owner('design-director'),outcome:'prototype',reason:'insufficient finalists'}),/exactly two distinct/);
   assert.equal((await badFixture.engine.getRun(bad.id)).nodeStates['prototype-route'].status,'pending');
+});
+
+test('contracted brand foundation requires the accepted review and publishes its current subjects', async () => {
+  const { engine, api } = await fixture();
+  const args = { packId: pack.id, packVersion: pack.version, graphId: 'brand-foundation-contract',
+    mode: 'manual', actor: owner('human-owner'), input: { workflowInput: {
+      brandName: 'Finch', category: 'Scheduling', targetAudience: 'Operators', brandPromise: 'Plan shifts', proofPoints: ['Approved shift history'] } } };
+  const outputs = {
+    'collect-brand-evidence': { id: 'ledger', sources: ['source'], claims: [], unknowns: [] },
+    'develop-brand-strategy': { id: 'strategy', evidenceRef: ref('ledger'), audience: 'Operators', positioning: 'Scheduling', promise: 'Clear shifts', proof: 'History' },
+    'develop-brand-territory': { id: 'territory', strategyRef: ref('strategy'), territories: ['Timetable'] },
+    'develop-brand-identity': { id: 'identity', strategyRef: ref('strategy'), territoryRef: ref('territory'), rules: ['Use approved colors'], assetRefs: [ref('asset')] },
+    'develop-brand-voice': { id: 'voice', strategyRef: ref('strategy'), voice: ['plain'], messaging: ['Clarity'], factBoundaries: ['Approved proof'] },
+  };
+  const subjects = { strategyRef: ref('strategy'), identityRef: ref('identity'), voiceRef: ref('voice') };
+  for (const disposition of ['rejected', 'accepted']) {
+    const run = await api.startRun(args);
+    const payloadFor = async node => {
+      if (node.id === 'review-brand-foundation') {
+        return { id: 'review', version: '1', ...subjects, disposition,
+          findings: disposition === 'rejected' ? [{ severity: 'P0', status: 'open' }] : [],
+          reviewerExecutionId: 'exec-creative-director', subjectAuthorExecutionIds: [] };
+      }
+      if (node.id === 'publish-foundation-package') {
+        const decision = (await engine.listDecisions({ runId: run.id })).find(row => row.nodeId === 'accept-brand-foundation');
+        const pkg = { id: 'package', version: '1', ...subjects, evidenceRefs: [ref('ledger')], reviewRef: ref('review'),
+          acceptanceDecisionRef: ref(decision.id, decision.at) };
+        await assert.rejects(submit(api, run, node, { ...pkg, strategyRef: ref('ledger') }));
+        return pkg;
+      }
+      return { version: '1', ...outputs[node.id] };
+    };
+    const completion = complete(run, engine, api, payloadFor, () => 'ready');
+    if (disposition === 'rejected') {
+      await assert.rejects(completion, /matching review disposition/);
+      assert.equal((await engine.getRun(run.id)).nodeStates['publish-foundation-package'].status, 'pending');
+    } else {
+      const completed = await completion;
+      assert.equal(completed.workflowOutput.foundation.strategyRef.id, 'strategy');
+      const decisions = await engine.listDecisions({ runId: run.id });
+      const state = completed.nodeStates['review-brand-foundation'];
+      for (const output of [state.output, state.attempts.at(-1).output]) output.creativeArtifacts.brand_foundation_review.disposition = 'rejected';
+      const restored = await api.validateRun({ run: completed, decisions });
+      assert.ok(restored.issues.some(issue => issue.code === 'decision-evidence-invalid' && issue.message.includes('matching review disposition')));
+    }
+  }
 });

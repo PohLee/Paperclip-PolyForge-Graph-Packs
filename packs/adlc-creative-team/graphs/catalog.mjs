@@ -243,4 +243,11 @@ export const productDesignGraphs=[
   ],{compatibility:{optionalCapabilities:{'prototype-build':'*','user-research':'*'}}})
 ];
 
+const legacyIntake = graphs.find(graph => graph.id === 'creative-intake');
+graphs.unshift({
+  ...legacyIntake, version: '0.1.1',
+  nodes: legacyIntake.nodes.map(node => node.id === 'route-work'
+    ? { ...node, outcomes: [...node.outcomes, 'brief-ready'] } : node),
+});
+
 export default graphs;

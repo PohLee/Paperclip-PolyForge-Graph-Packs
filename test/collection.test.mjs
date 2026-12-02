@@ -13,7 +13,7 @@ test('collection exports independent Pack releases and keeps ADLC default', asyn
   assert.equal(pack, adlcPack);
   assert.deepEqual(Object.keys(packCatalog), ['adlc','marketing','creative-team']);
   assert.equal(packCatalog['creative-team'], creativeTeamPack);
-  assert.deepEqual(packs.map(item => `${item.id}@${item.version}`), ['adlc@0.3.26','marketing@0.0.7','creative-team@0.3.11']);
+  assert.deepEqual(packs.map(item => `${item.id}@${item.version}`), ['adlc@0.3.27','marketing@0.0.7','creative-team@0.3.12']);
   const engine = new GraphEngine();
   for (const item of packs) {
     assert.deepEqual(item.compatibility.contracts, CORE_RUNTIME.contracts);
@@ -134,4 +134,14 @@ test('Marketing outcome review records unknown when metric capability is absent'
   await engine.decideNode({runId:run.id,nodeId:'outcome-disposition',actor:owner,outcome:'unknown',reason:'Metrics lack an authenticated source',evidence});
   await engine.submitNode({runId:run.id,nodeId:'outcome-unknown',actor:{kind:'system',id:'runner',roles:[]}});
   assert.equal((await engine.getRun(run.id)).nodeStates['outcome-unknown'].status,'completed');
+});
+
+test('each graph exposes host start roles with usable pack or owner identities', () => {
+  for (const pack of Object.values(packCatalog)) {
+    for (const graphId of new Set(pack.graphs.map(graph => graph.id))) {
+      const starters = pack.graphStartRoles[graphId];
+      assert.ok(starters?.length, pack.id + '/' + graphId);
+      assert.ok(starters.every(id => id === 'human-owner' || id === 'ceo' || Object.hasOwn(pack.roles, id)));
+    }
+  }
 });

@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { checkCompatibilityProof, checkModernizeBasis, checkReviewAxes } from './technical-workflow.mjs';
+import { assertVerificationRoute, checkCompatibilityProof, checkModernizeBasis, checkReviewAxes } from './technical-workflow.mjs';
 
 export const compatibilityReview = run => run.graph.id === 'verification' && run.graph.version === '0.1.11';
 export const independentReview = run => run.graph.id === 'verification' && ['0.1.10', '0.1.11'].includes(run.graph.version);
@@ -13,7 +13,10 @@ export function checkQaApprovalSubjects(run, nodeId, evidence, manifest) {
   if (merge && (records.length !== 1 || !covers({ id: `pr:${pr.repository}#${pr.pullNumber}`, version: pr.headSha }) || !covers(manifest))) {
     throw new Error('G5 approval must bind the PR head and verification manifest');
   }
-  if (!merge && !covers(manifest)) throw new Error('Acceptance must bind the current verification manifest');
+  if (!merge && (!manifest || !records.some(record => record.subjectRefs?.some(ref =>
+    ref.artifactId === manifest.id && ref.version === manifest.version)))) {
+    throw new Error('Acceptance must bind the current verification manifest');
+  }
 }
 
 // Only evidence from the pinned run belongs here. G5 obtains a fresh pull
@@ -47,5 +50,33 @@ export function checkVerificationEvidence(run, kind, payload, read) {
       if (compatibilityReview(run)) checkCompatibilityProof(payload, read(run, 'modernize', 'modernize_report'));
       break;
     }
+  }
+}
+
+export function checkReviewAuthors(run, authorAgentId) {
+  const nodes = independentReview(run) ? ['security-review', 'review-head', 'verify-head'] : ['review-head', 'verify-head'];
+  const reviewers = nodes.map(id => {
+    const state = run.nodeStates[id];
+    return state?.status === 'completed' ? state.attempts?.at(-1)?.actor : null;
+  });
+  if (!authorAgentId || reviewers.some(actor => actor?.kind !== 'agent' || !actor.id?.trim() ||
+      !actor.executionId?.trim() || actor.id === authorAgentId)) {
+    throw new Error('Automated G5 requires current reviewers independent of the PR author. Refer to the human owner.');
+  }
+}
+
+export function checkQaRoute(run, nodeId, outcome, actor, evidence, read) {
+  const manifest = read(run, 'verify-head', 'verification_manifest');
+  const exception = nodeId === 'verification-exception';
+  // The owner's hold can stop a run whose QA candidate is unavailable.
+  // Core still authenticates the decision and binds its required evidence.
+  if (exception && outcome === 'hold' && !manifest) return;
+  if (manifest && independentReview(run) && !exception && outcome === 'accept') {
+    checkVerificationEvidence(run, 'verification_manifest', manifest, read);
+  }
+  assertVerificationRoute(manifest, outcome, exception, compatibilityReview(run));
+  if (exception && outcome === 'accept' && (actor?.kind !== 'human' || !actor.roles?.includes('human-owner') ||
+    !(evidence ?? []).some(item => item.kind === 'acceptance_exception' && item.reason && item.risk))) {
+    throw new Error('Verification exception requires owner evidence with reason and risk');
   }
 }

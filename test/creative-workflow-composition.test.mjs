@@ -1,7 +1,8 @@
 import test from 'node:test';
+import { coreModule } from './core-module.mjs';
 import assert from 'node:assert/strict';
-import { GraphEngine, MemoryStore, CORE_RUNTIME, compatibilityIssues } from '../../Paperclip-PolyForge-Graph/src/core/index.mjs';
-import { pack, validateCreativeArtifact } from '../packs/adlc-creative-team/index.mjs';
+const { GraphEngine, MemoryStore, CORE_RUNTIME, compatibilityIssues } = await import(coreModule('src/core/index.mjs'));
+import { pack, createCreativeHostApi, creativeRequiredServicesByGraph, validateCreativeArtifact } from '../packs/adlc-creative-team/index.mjs';
 
 const owner = { id: 'creative-owner', kind: 'human', roles: ['human-owner'], executionId: 'owner-ui' };
 const system = { id: 'workflow-host', kind: 'system', roles: [], executionId: null };
@@ -14,7 +15,7 @@ const sample = {
 };
 
 test('0.3.3 opts into composition while leaving legacy graph contracts unchanged', async () => {
-  assert.equal(pack.version, '0.3.11');
+  assert.equal(pack.version, '0.3.12');
   assert.deepEqual(compatibilityIssues(pack), []);
   const { ['workflow-composition']: _cap, ...withoutComposition } = CORE_RUNTIME.capabilities;
   assert.match(compatibilityIssues(pack, null, { runtime: { ...CORE_RUNTIME, capabilities: withoutComposition } }).join(' '), /workflow-composition/);
@@ -130,4 +131,20 @@ test('foundation review waits for both parallel products in either completion or
     await engine.submitNode({ runId: run.id, nodeId: 'foundation-products-ready', actor: system });
     assert.ok((await engine.getReadyNodes(run.id)).some(n => n.id === 'review-brand-foundation'));
   }
+});
+
+test('G3 is startable with the Creative gateway and optional project settings supplied per run', async () => {
+  const { createPackHostAdapterRegistry } = await import(coreModule('src/plugin/pack-host-support.mjs'));
+  const { packDigest } = await import(coreModule('src/plugin/pack-snapshot.mjs'));
+  const { runValidationDigest } = await import(coreModule('src/core/index.mjs'));
+  const graphId = 'g3-visual-contract';
+  const descriptor = { packId: pack.id, packVersion: pack.version, packDigest: packDigest(pack),
+    adapterId: 'creative-team-host-api', adapterVersion: '1', createHostApi: createCreativeHostApi,
+    graphRequirements: { [graphId]: { services: creativeRequiredServicesByGraph[graphId] } } };
+  const hostServices = { capabilities: ['resolveDecisionEvidence'], forRun: () => ({ getProjectConfig: async () => ({}) }) };
+  const registry = createPackHostAdapterRegistry({ trustedAdapters: [descriptor], adapterBundleDigest: 'fixture',
+    runValidationDigest, runtimeStore: { get: async () => null, record: async () => {} }, hostServices });
+  assert.equal(registry.graphStatus(pack, graphId).available, true);
+  hostServices.capabilities = [];
+  assert.equal(registry.graphStatus(pack, graphId).available, false);
 });

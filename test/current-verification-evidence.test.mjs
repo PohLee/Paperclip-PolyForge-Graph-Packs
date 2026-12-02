@@ -145,7 +145,8 @@ test('a QA revision needs fresh acceptance and G5 evidence, while older decision
   save(qaNode, qaKind, { ...manifest, regressionCheck: 'regression', version: '2' });
   const decisions = [];
   for (const [nodeId, kind] of [['acceptance-gate', qaKind], ['g5', 'merge_evidence']]) {
-    const old = { id: nodeId + '-old', runId: run.id, nodeId, outcome: 'accept', status: 'decided', evidence: [{ kind,
+    const old = { id: nodeId + '-old', runId: run.id, nodeId, outcome: 'accept', status: 'decided',
+      actor: { kind: 'human', id: 'owner', roles: ['human-owner'] }, evidence: [{ kind,
       subjectRefs: [{ artifactId: manifest.id, version: '1' }, { artifactId: 'pr:example/repo#2', version: head }] }] };
     const state = run.nodeStates[nodeId];
     Object.assign(state, { status: 'completed', outcome: old.outcome, attempts: [{ decisionId: old.id }] });
@@ -200,4 +201,62 @@ test('verification@0.1.9 can recover evidence submitted before regressionCheck w
   await submit(manifest);
   run.nodeStates[qaNode] = submitted('adlcProductMethods', qaKind, manifest);
   assert.deepEqual((await recover()).issues, []);
+});
+
+for (const version of ['0.1.8', '0.1.9', '0.1.10', '0.1.11']) {
+  test('verification@' + version + ' rejects a failed acceptance even with the correct subject', async () => {
+    const { run, save, recover, manifest } = fixture(version);
+    const nodeId = 'acceptance-gate';
+    const failed = { ...manifest, regressionCheck: 'regression', results: manifest.results.map(row => ({ ...row, result: 'fail' })) };
+    save(qaNode, qaKind, failed);
+    const decision = { id: 'acceptance', runId: run.id, nodeId, status: 'decided', outcome: 'accept',
+      evidence: [{ kind: qaKind, subjectRefs: [{ artifactId: failed.id, version: failed.version }] }] };
+    run.nodeStates[nodeId] = { status: 'completed', outcome: 'accept', attempts: [{ decisionId: decision.id }] };
+    assert.ok((await recover([decision])).issues.some(issue => issue.code === 'decision-route-invalid'));
+    save(qaNode, qaKind, { ...failed, checkoutSha: 'b'.repeat(40) });
+    assert.equal((await recover([decision])).validatedSubjectRefs.some(ref => ref.kind === qaKind), false);
+  });
+}
+
+test('assisted G5 requires each current reviewer to be independent of the PR author on approval and recovery', async () => {
+  const { run, save, recover, manifest } = fixture('0.1.10');
+  run.mode = 'assisted';
+  run.input.projectId = 'project';
+  run.input.contract_pins = ['product', 'technical'].map(section => ({ section, contractId: 'C1', commit: head }));
+  const snapshot = { authorAgentId: 'author', headSha: head, upToDate: true, checksPassed: true,
+    currentPins: run.input.contract_pins, prPins: run.input.contract_pins, changes: [{ path: 'src/app.mjs', status: 'modified' }], dependencyChanges: [] };
+  const api = createAdlcHostApi({ engine: { getRun: async () => run, decideNode: args => args },
+    services: { inspectImplementationPull: async () => snapshot, getProjectConfig: async () => ({ automationMode: 'assisted' }) },
+    resolveActor: ({ claimedActor }) => claimedActor, runValidationDigest: () => 'snapshot' });
+  const review = { status: 'completed', findings: [] };
+  const reviews = Object.fromEntries(['security-review', 'deep-review', 'edge-cases', 'interrogate', 'council'].map(key => [key, review]));
+  save('security-review', 'head_security_review', { id: 'security', version: '1', headSha: head, review });
+  save('review-head', 'pr_reviews', { id: 'pe', version: '1', headSha: head, reviews });
+  save(qaNode, qaKind, { ...manifest, regressionCheck: 'regression' });
+  const risk = { riskLevel: 'low', neverAutoMerge: [], authorAgentId: snapshot.authorAgentId, evidenceComplete: true };
+  save('prepare-g5', 'merge_context', { id: 'risk', version: '1', ...risk, risk, modelRisk: 'low' });
+  const decision = { id: 'merge', nodeId: 'g5', runId: run.id, status: 'decided', outcome: 'accept',
+    actor: { kind: 'agent', id: 'cto', roles: ['cto-caio'], executionId: 'cto-session' },
+    evidence: [{ kind: 'merge_evidence', subjectRefs: [{ artifactId: manifest.id, version: manifest.version },
+      { artifactId: 'pr:example/repo#2', version: head }] }] };
+  run.nodeStates.g5 = { status: 'completed', outcome: 'accept', attempts: [{ decisionId: decision.id }] };
+  await api.decideNode(decision);
+  const routeIssues = async () => (await recover([decision])).issues.filter(issue => issue.path === 'decisions.merge.outcome');
+  assert.deepEqual(await routeIssues(), []);
+  for (const node of ['security-review', 'review-head', qaNode]) {
+    const attempt = run.nodeStates[node].attempts.at(-1);
+    const reviewer = attempt.actor;
+    for (const patch of [{ id: snapshot.authorAgentId }, { kind: 'human' }, { executionId: '' }]) {
+      attempt.actor = { ...reviewer, ...patch };
+      await assert.rejects(api.decideNode(decision), /independent of the PR author/);
+      assert.match((await routeIssues())[0]?.message, /independent of the PR author/);
+    }
+    attempt.actor = reviewer;
+  }
+  const approver = decision.actor;
+  for (const patch of [{ id: snapshot.authorAgentId }, { roles: ['qa-engineer'] }]) {
+    decision.actor = { ...approver, ...patch };
+    await assert.rejects(api.decideNode(decision), /requires a human owner/);
+    assert.match((await routeIssues())[0]?.message, /ineligible/);
+  }
 });
