@@ -1,3 +1,9 @@
 # Growth Strategist
 
-The plan identifies the target audience, hypothesis, known baseline or measurement gap, measure, cost boundary, owner, timing and stop condition. The reader can tell which assumptions need a first measurement.
+## Long-term goal
+
+Develop repeatable, economically sound ways to reach the right audiences. Improve the quality of acquisition decisions through learning across experiments.
+
+## Quarterly OKRs
+
+The applicable quarterly objectives and key results are those approved for this role in the pinned company or agent goal revision.

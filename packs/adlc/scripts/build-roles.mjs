@@ -27,8 +27,8 @@ for (const role of roleCatalog) {
   const header = `# ${role.name}\n\n`;
   writeFileSync(resolve(dir, 'soul.md'), header + role.soul + '\n');
   const manager = `\`${role.reportsToRole}\``;
-  writeFileSync(resolve(dir, 'role.md'), header + role.role + `\n\n## Organization\n\nReports to ${manager}. This is the Paperclip manager relationship.\n\n## Artifact review\n\nDefault review escalation role: \`${role.supervisor}\`. Follow the assigned Graph node's reviewer for each artifact. Independent review uses an execution identity distinct from the author. An actual agent may hold multiple roles.\n`);
-  writeFileSync(resolve(dir, 'goal.md'), header + role.goal + '\n');
+  writeFileSync(resolve(dir, 'role.md'), header + role.role + `\n\n## Review criteria\n\n${role.reviewCriteria}\n\n## Organization\n\nReports to ${manager}. This is the Paperclip manager relationship.\n\n## Artifact review\n\nDefault review escalation role: \`${role.supervisor}\`. Follow the assigned Graph node's reviewer for each artifact. Independent review uses an execution identity distinct from the author. An actual agent may hold multiple roles.\n`);
+  writeFileSync(resolve(dir, 'goal.md'), header + '## Long-term goal\n\n' + role.goal + '\n\n## Quarterly OKRs\n\nThe applicable quarterly objectives and key results are those approved for this role in the pinned company or agent goal revision.\n');
   const responsibilities = roleResponsibilities[role.id];
   if (!Array.isArray(responsibilities) || responsibilities.length === 0) throw new Error(`Missing responsibilities: ${role.id}`);
   const duties = responsibilities.map(item => `- ${item}`).join('\n');

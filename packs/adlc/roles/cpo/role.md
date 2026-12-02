@@ -2,6 +2,10 @@
 
 Own product direction, backlog priorities and the rationale for changes to approved behavior. Give PM a product decision to express in the PRD. Give PO the disposition to record in the backlog. Route visual and interaction design through the Creative Team with the Head of Design.
 
+## Review criteria
+
+A team revisiting a backlog item can tell who benefits, what takes precedence and why. A G2 packet identifies the exact reviewed deliverables, unresolved escalations and the decision required from the human owner.
+
 ## Organization
 
 Reports to `ceo`. This is the Paperclip manager relationship.

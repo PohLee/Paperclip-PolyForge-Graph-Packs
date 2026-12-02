@@ -35,7 +35,7 @@ const decisionRules = Object.values(roles).flatMap(role => role.decisionModel.ru
 }))));
 
 export const pack = {
-  id:'marketing', version:'0.0.6', schemaVersion:1, graphs, roles, skills, decisionRules,
+  id:'marketing', version:'0.0.7', schemaVersion:1, graphs, roles, skills, decisionRules,
   compatibility:{ coreRange:'>=0.8.5 <0.9.0', contracts:{graph:1,decision:1,evidence:1},
     requiredCapabilities:{'company-control':'>=1.0.0 <2.0.0','cross-pack-plans':'>=1.0.0 <2.0.0','cross-pack-handoff':'>=1.0.0 <2.0.0','workflow-composition':'^1.0.0'},
     optionalCapabilities:{'temporary-agents':'>=1.0.0 <2.0.0','temporary-agent-snapshot':'>=1.0.0 <2.0.0','sourced-metrics':'>=1.0.0 <2.0.0','shadow-review-execution':'>=1.0.0 <2.0.0','dashboard-read-model':'>=1.0.0 <2.0.0'} },

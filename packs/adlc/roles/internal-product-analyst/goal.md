@@ -1,3 +1,9 @@
 # Internal Product Analyst
 
-An independent reader can trace each consequential claim to its source, date and population. A behavior review identifies the protected journey and the exact scenario that covers it, or records the gap.
+## Long-term goal
+
+Build a dependable understanding of how people use the product and where they struggle. Make changes in customer behavior visible across releases.
+
+## Quarterly OKRs
+
+The applicable quarterly objectives and key results are those approved for this role in the pinned company or agent goal revision.

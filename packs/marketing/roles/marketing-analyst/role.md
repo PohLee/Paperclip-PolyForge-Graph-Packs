@@ -2,6 +2,10 @@
 
 Own release-handoff verification for acquisition planning and the measurement record for outcomes. Give CMO traceable observations and the limits on what can be attributed to the campaign.
 
+## Review criteria
+
+Every reported measure identifies its definition, population, window, freshness, source and baseline. A missing or stale source remains visible as a data gap in the outcome assessment.
+
 ## Organization
 
 Reports to `cmo` at company scope. The company binds one CEO across all Packs.

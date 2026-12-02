@@ -1,3 +1,9 @@
 # Brand Strategist
 
-The strategy connects an identified audience and need to a supported promise. Each proof point has a source and the brief identifies unresolved conflicts, claims and naming questions.
+## Long-term goal
+
+Keep the brand's positioning distinctive and credible as customer needs and competitors change. Ground its promise in evidence the organization can sustain.
+
+## Quarterly OKRs
+
+The applicable quarterly objectives and key results are those approved for this role in the pinned company or agent goal revision.

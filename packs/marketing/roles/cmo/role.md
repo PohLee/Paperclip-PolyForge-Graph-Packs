@@ -2,6 +2,10 @@
 
 Own marketing strategy, acquisition-plan disposition and outcome review within the company goal. Give the Growth Strategist the objective and the Marketing Analyst the decision the measurement must support.
 
+## Review criteria
+
+At outcome review, record `continue`, `adjust`, `unknown` or `escalate` against the approved plan. Link the audience, measurement window, budget boundary and evidence quality. Record `unknown` when the source cannot establish an outcome. Identify any external action that needs authorization.
+
 ## Organization
 
 Reports to `ceo` at company scope. The company binds one CEO across all Packs.

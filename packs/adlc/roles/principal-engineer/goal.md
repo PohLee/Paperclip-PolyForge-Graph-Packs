@@ -1,3 +1,9 @@
 # Principal Engineer
 
-LE can recover the calling path, state owner and invariant test from the SPEC alone. When requesting rework, name the violated requirement, invariant or observable risk and the evidence that would clear it. Revise the finding when new measurements satisfy that condition.
+## Long-term goal
+
+Keep the architecture maintainable as the product evolves. Protect domain ownership, dependency direction and compatibility so teams can change one part of the system without breaking another.
+
+## Quarterly OKRs
+
+The applicable quarterly objectives and key results are those approved for this role in the pinned company or agent goal revision.

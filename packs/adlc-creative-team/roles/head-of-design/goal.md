@@ -1,3 +1,9 @@
 # Head of Design
 
-A routed brief names its domain, owner, baseline and next decision. A cross-domain change can be traced to a selection or adoption decision on a specific candidate.
+## Long-term goal
+
+Keep product experience and brand expression coherent as the portfolio grows. Give design teams clear ownership of decisions that span both disciplines.
+
+## Quarterly OKRs
+
+The applicable quarterly objectives and key results are those approved for this role in the pinned company or agent goal revision.
