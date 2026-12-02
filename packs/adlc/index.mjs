@@ -55,7 +55,7 @@ const skills = Object.fromEntries(skillIds.map(id => {
   return [id, { id, source, content, digest: digest(content), ...skillCatalog[id] }];
 }));
 
-function loadRole(spec) {
+function loadRole(spec, skillProfile = spec.id) {
   const documents = Object.fromEntries(docs.map(name => [name, readText(resolve(root, 'roles', spec.id, `${name}.md`))]));
   const match = documents.decision_model.match(/```json\s*([\s\S]*?)\s*```/);
   if (!match) throw new Error(`Missing JSON decision model: ${spec.id}`);
@@ -64,14 +64,18 @@ function loadRole(spec) {
   return {
     id: spec.id, name: spec.name, reportsToRole: spec.reportsToRole, supervisorRole: spec.supervisor,
     documents, documentDigests: Object.fromEntries(Object.entries(documents).map(([name, value]) => [name, digest(value)])),
-    skills: roleSkills[spec.id],
+    skills: roleSkills[skillProfile],
     capabilityRequirements: spec.capabilities,
     decisionModel: model
   };
 }
 
 const roles = Object.fromEntries(roleCatalog.map(spec => [spec.id, loadRole(spec)]));
-const packVersion = '0.3.25';
+// Paperclip provisions each role key separately. The technical approval binding
+// belongs to the engineering organization headed by cto-caio.
+const technicalCto = loadRole({ ...roleCatalog.find(role => role.id === 'cto-caio'),
+  id: 'cto', name: 'CTO (technical approval)', reportsToRole: 'cto-caio' }, 'cto-caio');
+const packVersion = '0.3.27';
 const graphs = [lifecycleGraphs[0], lifecycleGraphs[1], ...engineeringGraphs, ...lifecycleGraphs.slice(2), ...architectureDeliveryGraphs, ...designAssuranceGraphs, ...workflowCompositionGraphs, ...targetWorkflowGraphs, ...targetTechnicalGraphs];
 const operatingPolicies = readText(resolve(root, 'OPERATING_POLICIES.md'));
 const evidenceContracts = readText(resolve(root, 'docs/EVIDENCE_CONTRACTS.md'));
@@ -117,7 +121,7 @@ export const pack = {
     { graphId: 'product-experiment', nodeId: 'experiment-gate', validator: 'validateExperimentRoute' },
     { graphId: 'competitive-watch', nodeId: 'watch-route', validator: 'validateCompetitiveRoute' }
   ],
-  graphs, roles: { ...roles, cto: { ...roles['cto-caio'], id: 'cto' } }, skills, decisionRules: [...decisionRules, ...technicalDecisionRules], productSeats, technicalSeats,
+  graphs, roles: { ...roles, cto: technicalCto }, skills, decisionRules: [...decisionRules, ...technicalDecisionRules], productSeats, technicalSeats,
   graphStartRoles: {
     'request-triage': ['product-owner', 'cpo', 'human-owner'],
     'system-architecture': ['principal-engineer', 'cto-caio', 'human-owner'],
@@ -146,7 +150,7 @@ export const pack = {
   policyDocumentDigests: { operatingPolicies: digest(operatingPolicies), evidenceContracts: digest(evidenceContracts) },
   runtimeRequirements: {
     coreContracts: 'Requires pinned Core 0.8.x with the declared graph, decision, and evidence contracts. Host check runner is an explicit capability; verify external evidence authenticity and select current approved baselines before dispatch.',
-    binding: 'Bind every role to a runtime actor at deployment. A single agent may hold several roles.',
+    binding: 'Bind every role to a runtime actor at deployment. An agent may hold several roles where permitted. Provision cto and its manager cto-caio as distinct managed agents.',
     independentReview: 'The review execution/session identity must differ from every author execution named by independentOf; one Agent may hold both roles in separate executions.',
     designComprehension: 'For technical-design comprehension, the host must start a fresh session without author conversation or hidden draft context; authenticate sessionRef and source reads. Core validates declared structure and distinct execution only, not actual isolation or understanding.',
     humanOwner: 'Bind human-owner to an authenticated human operation identity; an agent suggestion is never a human approval.',
@@ -163,8 +167,9 @@ export const pack = {
     productMethods: 'Route ADLC product-method transitions through createAdlcHostApi. The trusted wrapper authenticates actors, validates submitted RequestBrief, evidence ledger, experiment record, requirements handoff, competitive diff, or investment case payloads, and rejects experiment-gate/watch-route outcomes that disagree with the validated current record. Core does not invoke these validators. Investment cases have a callable wrapper validator but no current graph output path. The host authenticates source observations, execution, acceptance Decision IDs and frozen requirement baselines; validator success alone grants no authority.'
   },
   optionalExternalMethods: {
-    'lead-engineer': ['Prime Agent, OpenCode, or Codex subagent runtimes only when installed and authorized by the host'],
-    ...Object.fromEntries(['cto', 'cto-caio', 'principal-engineer'].map(role => [role, ['Cloudflare security-audit for authorized defensive source review']])),
+    'lead-engineer': ['tstack/babysit-pr for PR monitoring', 'Prime Agent, OpenCode, or Codex subagent runtimes only when installed and authorized by the host'],
+    ...Object.fromEntries(['cto', 'cto-caio'].map(role => [role, ['Cloudflare security-audit for authorized defensive source review']])),
+    'principal-engineer': ['Cloudflare security-audit for authorized defensive source review', 'mattpocock/improve-codebase-architecture for architecture review'],
     'security-engineer': ['security_review_verify when authorized', 'Cloudflare security-audit for authorized defensive source review']
   },
   methodReferences: {

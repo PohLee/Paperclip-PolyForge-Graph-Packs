@@ -1,4 +1,5 @@
 import { validateSelection } from '../adapters/concept-gallery/index.mjs';
+import { currentNodePayload } from './current-candidate.mjs';
 
 const refId=ref=>ref?.id??ref?.artifactId;
 const isRef=ref=>ref&&typeof ref==='object'&&refId(ref)&&ref.version;
@@ -7,24 +8,24 @@ export const equalArtifactRefs=(left,right)=>Array.isArray(left)&&Array.isArray(
 
 export function createArtifactLineage(run) {
   function latest(nodeId,kind) {
-    const attempts=run.nodeStates[nodeId]?.attempts??[];
-    for(let i=attempts.length-1;i>=0;i--) {
-      const value=attempts[i].output?.creativeArtifacts?.[kind];
-      if(value) return value;
-    }
-    return null;
+    return currentNodePayload(run, nodeId, kind, 'creativeArtifacts');
   }
   function exactRecord(ref) {
+    let envelope = null;
     for(const node of run.graph.nodes) for(const attempt of run.nodeStates[node.id]?.attempts??[]) {
       const item=(attempt.artifacts??[]).find(item=>same(item,ref));
-      if(item) return {item,attempt,node,payload:attempt.output?.creativeArtifacts?.[item.kind]};
+      if (!item) continue;
+      const payload = attempt.output?.creativeArtifacts?.[item.kind];
+      if (same(payload, item)) return { item, attempt, node, payload };
+      // Self-review can replace the saved output while retaining the earlier envelope.
+      envelope ??= { item, attempt, node, payload: null };
     }
-    return null;
+    return envelope;
   }
   function current(ref,nodeId,kind,message) {
     const expected=latest(nodeId,kind);
     const state=run.nodeStates[nodeId];
-    if(state?.status!=='completed'||!same(ref,expected)||!(state.artifacts??[]).some(item=>item.kind===kind&&same(item,ref))) throw new Error(message);
+    if(state?.status!=='completed'||!same(ref,expected)) throw new Error(message);
     return expected;
   }
   function selectedConceptRef(ref) {
@@ -197,6 +198,25 @@ export function createArtifactLineage(run) {
       const review=current(pkg.reviewRef,'campaign-review','campaign_review','Campaign package must pin the exact campaign review version');
       if(!same(review.assetPackageRef,assets)||!same(assets.conceptRef,pkg.conceptRef)) throw new Error('Campaign package must preserve the exact reviewed asset lineage');
     }
+    if (run.graph.id === 'brand-foundation-contract') {
+      const bindings = {
+        evidenceRef: ['collect-brand-evidence', 'brand_evidence_ledger'],
+        strategyRef: ['develop-brand-strategy', 'brand_strategy'],
+        territoryRef: ['develop-brand-territory', 'brand_territories'],
+        identityRef: ['develop-brand-identity', 'brand_identity_system'],
+        voiceRef: ['develop-brand-voice', 'brand_voice_system'],
+        reviewRef: ['review-brand-foundation', 'brand_foundation_review'],
+      };
+      const output = Object.values(payloads)[0];
+      for (const [field, [producer, kind]] of Object.entries(bindings)) {
+        if (output?.[field]) current(output[field], producer, kind, 'Brand foundation must pin the current ' + kind);
+      }
+      if (nodeId === 'publish-foundation-package') {
+        const refs = output.evidenceRefs;
+        if (refs?.length !== 1) throw new Error('Foundation package requires the reviewed evidence ledger');
+        current(refs[0], ...bindings.evidenceRef, 'Foundation package must pin the reviewed evidence ledger');
+      }
+    }
     if(nodeId==='brand-review') {
       const review=payloads.brand_review;
       current(review.strategyRef,'positioning','brand_strategy','Brand review must cite the current strategy');
@@ -243,6 +263,9 @@ export function createArtifactLineage(run) {
   }
   function decision(nodeId,outcome) {
     if(nodeId==='campaign-disposition'&&outcome==='ready') current(latest('campaign-review','campaign_review')?.assetPackageRef,'produce-assets','campaign_asset_package','Campaign acceptance review must cite the exact current asset package version');
+    if (nodeId === 'accept-brand-foundation' && outcome === 'ready') {
+      submission('review-brand-foundation', {brand_foundation_review: latest('review-brand-foundation', 'brand_foundation_review')});
+    }
     if(nodeId==='brand-disposition'&&outcome==='ready') submission('brand-review',{brand_review:latest('brand-review','brand_review')});
     if(nodeId==='web-design-disposition'&&outcome==='ready') submission('fidelity-review',{web_design_review:latest('fidelity-review','web_design_review')});
     if(nodeId==='saas-disposition'&&outcome==='ready') submission('saas-independent-review',{saas_design_review:latest('saas-independent-review','saas_design_review')});

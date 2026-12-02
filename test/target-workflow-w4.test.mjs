@@ -96,10 +96,10 @@ test('WP4.1 G3 accepts only the exact clean in-system audit with unchanged behav
 test('WP4.2 G-T1 verifies current CTO authorization against its original project and exact backlog Item', async () => {
   const authorization = { id: 'auth', version: '1', itemId: 'debt-1',
     invariantIds: ['INV-1'], regressionStandards: ['REG-1'], priority: 1, capacityShare: 0.2 };
+  const attempt = completedArtifact('adlcProductMethods', 'architecture_authorization', authorization);
   const source = { id: 'source', packId: 'adlc', graph: graph('architecture-improvement', '0.1.0'), input: { projectId: 'project' },
     nodeStates: {
-      'prioritize-tech-debt': { status: 'completed', artifacts: [{ kind: 'architecture_authorization', ...authorization }],
-        attempts: [{ output: { adlcProductMethods: { architecture_authorization: authorization } } }] },
+      'prioritize-tech-debt': { status: 'completed', ...attempt, attempts: [attempt] },
       'authorize-tech-debt': { attempts: [{ decisionId: 'decision' }] }
     } };
   const engine = { getRun: async id => id === source.id ? source : null, startRun: async args => args,
@@ -247,8 +247,10 @@ async function completePrelude(engine, run, nodes) {
   // Seed eligible work so the test exercises the real decision and terminal transitions.
   const state = await engine.store.read();
   for (const [nodeId, { outcome, artifacts = [], output = {} }] of Object.entries(nodes)) {
+    const role = run.graph.nodes.find(node => node.id === nodeId).role;
+    const actor = { id: role, kind: 'agent', roles: [role], executionId: nodeId + '-session' };
     Object.assign(state.runs[run.id].nodeStates[nodeId], {
-      status: 'completed', outcome, artifacts, attempts: [{ artifacts, output }]
+      status: 'completed', outcome, artifacts, attempts: [{ artifacts, output, actor }]
     });
   }
   await engine.store.write(state, state.revision);

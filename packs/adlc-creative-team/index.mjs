@@ -83,6 +83,7 @@ export const runtimeRequirements = Object.freeze({
   artifactValidation: 'Host must use createCreativeHostApi startRun, submitNode, and decideNode methods. Direct Core transitions bypass pack-level checks; Core does not enforce these schemas.',
   independentReview: 'Reviewer must run in a distinct trusted execution identity. Core independentOf constraints and the wrapper verify identity for declared run-local or trusted external subjects.',
   trustedHostServices: ['artifactRootForRun','loadExternalArtifact','getArtifactProvenance','resolveDecisionEvidence','hasImageProvider','decodeImage','loadBrandContext'],
+  optionalHostServices: ['getProjectConfig'],
   adlcBridge: 'No automatic ADLC graph handoff is activated. When both packs are active, resolveOrganization(activePacks) returns the Head of Design reporting line to adlc:cpo; cross-graph starts remain host-controlled.'
 });
 
@@ -108,13 +109,15 @@ export function resolveOrganization(activePacks=[]) {
 }
 
 export const pack = Object.freeze({
-  id:'creative-team',version:'0.3.10',schemaVersion:1,
+  id:'creative-team',version:'0.3.12',schemaVersion:1,
   compatibility:{coreRange:'>=0.8.9 <0.9.0',contracts:{graph:1,decision:1,evidence:1},requiredCapabilities:{'workflow-composition':'^1.0.0'}},
-  graphStartRoles:{'pre-g2-interaction':['product-designer','interaction-designer','human-owner'],'g3-visual-contract':['product-designer','design-director','human-owner'],'brand-foundation-contract':['human-owner'],'brand-foundation-composed':['human-owner']},
+  graphStartRoles:{
+    ...Object.fromEntries([...graphs, ...productDesignGraphs, ...brandGraphs].map(graph => [graph.id, ['head-of-design', 'human-owner']])),
+    'pre-g2-interaction':['product-designer','interaction-designer','human-owner'],'g3-visual-contract':['product-designer','design-director','human-owner'],'brand-foundation-contract':['human-owner'],'brand-foundation-composed':['human-owner']},
   organization,graphs:allGraphs,roles,skills,decisionRules,policyDocuments,policyDocumentDigests,methodReferences,brandMethods,runtimeRequirements,
   policies:{decisionTraceRequired:false,artifactValidation:'host-callable-pack-validator',review:{independentExecutionRequired:true},
     conceptSprint:{minCount:3,maxCount:5,completionRequiresRealImages:true,oneGallery:true}},
-  release:{digest:'sha256:7a2e9079fdb05fd7ef8a0b4e9e78620698f2c5e6b22822b109ca2051074b8525',builtAt:'2026-12-02T00:00:00.000Z',status:'candidate'},
+  release:{digest:'sha256:cf01593dbf643c0eb845d525b0721ea1162ee3da1d26da393b3afb6cfc458a9d',builtAt:'2026-12-02T00:00:00.000Z',status:'candidate'},
 });
 
 export function loadPack() { return pack; }

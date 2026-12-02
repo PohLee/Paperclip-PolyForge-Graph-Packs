@@ -223,6 +223,9 @@ test('G03 wrapper completes real three-, four-, and five-image sets with one can
     await decisionApi.submitNode({runId:run.id,nodeId:'review-set',actor:{id:'qa',kind:'agent',roles:['design-qa-accessibility'],executionId:'qa-independent'},artifacts:[{id:'review-1',version:'1',kind:'concept_set_review'}],payloads:{concept_set_review:{id:'review-1',version:'1',disposition:'complete',candidateRefs,findings:[]}}});
     await decisionApi.decideNode({runId:run.id,nodeId:'set-status',actor:{id:'owner',kind:'human',roles:['human-owner','art-director'],executionId:'owner-ui'},outcome:'complete',reason:'All requested images are present and independently reviewed.'});
     const set={id:`set-${count}`,version:'1',requestedCount:count,explorationMode:'product-structure',candidates:imageRows};
+    const swapped = { ...set, candidates: imageRows.map((row, i) => ({ ...row, image:imageRows[(i+1)%imageRows.length].image })) };
+    await assert.rejects(decisionApi.submitNode({runId:run.id,nodeId:'freeze-concept-set',actor:agentActor('freeze-concept-set','design-ops-producer'),
+      artifacts:[{id:set.id,version:set.version,kind:'concept_set'}],payloads:{concept_set:swapped}}), /changed after its render/);
     await decisionApi.submitNode({runId:run.id,nodeId:'freeze-concept-set',actor:agentActor('freeze-concept-set','design-ops-producer'),artifacts:[{id:set.id,version:set.version,kind:'concept_set'}],payloads:{concept_set:set}});
     const stagedGallery=path.join(path.dirname(root),`${path.basename(root)}-gallery-${count}`);
     await assembleGallery({conceptSet:set,sourceDir:root,outputDir:stagedGallery});
@@ -234,6 +237,10 @@ test('G03 wrapper completes real three-, four-, and five-image sets with one can
     assert.equal(final.status,'completed');
     assert.equal(final.nodeStates['gallery-ready'].status,'completed');
     assert.equal(final.nodeStates['gallery-incomplete'].status,'pending');
+    const frozen = final.nodeStates['freeze-concept-set'];
+    for (const output of [frozen.output, frozen.attempts.at(-1).output]) output.creativeArtifacts.concept_set = swapped;
+    const recovery = await decisionApi.validateRun({ run: final, decisions: await engine.listDecisions({ runId: run.id }) });
+    assert.ok(recovery.issues.some(issue => issue.code === 'artifact-bytes-invalid' && issue.message.includes('changed after its render')));
    }
   } finally { await dispose(); }
 });

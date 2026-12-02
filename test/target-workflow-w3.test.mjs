@@ -89,9 +89,10 @@ test('WP3.3 checks QA scope, exception, risk floors, current head and current pi
 
 test('WP3.3 host checks the owner and rereads the PR before G5 approval', async () => {
   const context = { id: 'R1', version: '1', modelRisk: 'low', risk: { riskLevel: 'low', neverAutoMerge: [] } };
+  const attempt = { artifacts: [{ id: context.id, version: context.version, kind: 'merge_context' }],
+    output: { adlcProductMethods: { merge_context: context } } };
   const run = { id: 'run', packId: 'adlc', graph: graph('verification'), input: { pr_head: { headSha }, contract_pins: pins },
-    nodeStates: { 'prepare-g5': { status: 'completed', artifacts: [{ ...context, kind: 'merge_context' }],
-      attempts: [{ output: { adlcProductMethods: { merge_context: context } } }] } } };
+    nodeStates: { 'prepare-g5': { status: 'completed', ...attempt, attempts: [attempt] } } };
   const owner = { id: 'owner', kind: 'human', executionId: null, roles: ['human-owner'] };
   let actualHead = headSha;
   const api = createAdlcHostApi({ engine: { getRun: async () => run, decideNode: async args => args },
@@ -146,6 +147,11 @@ test('versionless starts validate the first Graph while explicit versions stay p
     resolveActor: ({ claimedActor }) => claimedActor, runValidationDigest: () => 'digest' });
   const args = { packId: 'adlc', actor: { kind: 'agent', id: 'pe', executionId: 'execution', roles: ['principal-engineer'] } };
   await assert.rejects(api.startRun({ ...args, graphId: 'bug-fast-lane' }), /contract_pins/);
+  const contract_pins = ['product', 'technical'].map(section => ({ contractId: 'C1', section, commit: 'a'.repeat(40) }));
+  for (const [graphId, input] of [['bug-fast-lane', { contract_pins }], ['code-delivery', { contract_pins, implementation_merge_request: {} }]]) {
+    assert.equal((await api.startRun({ ...args, graphId, input })).graphVersion, '0.1.1');
+  }
+  await assert.rejects(api.startRun({ ...args, graphId: 'implementation', packVersion: '0.3.2' }), /host adapter/);
   const legacy = pack.graphs.find(item => item.id === 'implementation');
   const request = await api.startRun({ ...args, graphId: 'implementation' });
   assert.equal(request.graphVersion, undefined);

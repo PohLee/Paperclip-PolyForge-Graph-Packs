@@ -220,6 +220,10 @@ export const roleResponsibilities = {
     'Carry the authorized acceptance or rejection of the sourced intent and exact product contract into the engineering handoff.',
     'Frame discovery questions and coordinate release communication against exact candidate versions.'
   ],
+  cto: [
+    'Verify architecture debt against the assessed backlog item and record the scope, rationale and expected effect of any authorization.',
+    'At G4, trace the proposed technical contract to the approved product behavior, the independent comprehension review and the exact evidence revisions.'
+  ],
   'cto-caio': [
     'Use engineering-principles to assess the dependency direction and domain boundaries in architecture decisions. Invoke security-audit for decisions involving a trust boundary or unresolved security risk and cite the result in the decision evidence.',
     'Accept complex-feature technical designs only after fresh-context comprehension and all four design audit axes; record a disposition for every finding and hold unresolved design/code drift.',

@@ -43,11 +43,10 @@ test('WP2.2 pins both G-P1 generations and applies the two reminders and deadlin
   assert.equal(grillSla({ ...context, now: '2026-01-04T00:00Z', unanswered: [{ productDirection: true }] }).status, 'needs-info');
 });
 
-const completed = (kind, payload) => ({
-  status: 'completed',
-  artifacts: [{ kind, id: payload.id, version: payload.version }],
-  attempts: [{ output: { adlcProductMethods: { [kind]: payload } } }]
-});
+const completed = (kind, payload) => {
+  const record = { artifacts: [{ kind, id: payload.id, version: payload.version }], output: { adlcProductMethods: { [kind]: payload } } };
+  return { status: 'completed', ...record, attempts: [record] };
+};
 function apiFor(graph, nodeStates) {
   const run = { packId: adlc.id, graph, nodeStates, mode: 'autonomous' };
   return createAdlcHostApi({

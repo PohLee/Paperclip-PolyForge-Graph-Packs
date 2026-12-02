@@ -1,6 +1,12 @@
 # ADLC Creative Team Pack
 
-Standalone, versioned Pack for design and creative workflows. Pack ID `creative-team`, version `0.3.10`, supplies nineteen legacy DAGs, two opt-in contracted workflows and two ADLC design handoff workflows, 14 role definitions, 26 skills, evidence and artifact contracts, offline interview/gallery helpers, brand tools, and a trusted host wrapper that enforces pack-specific checks against Core run state and real files.
+Standalone, versioned Pack for design and creative workflows. Pack ID `creative-team`, version `0.3.12`, supplies nineteen legacy DAGs, two opt-in contracted workflows and two ADLC design handoff workflows, 14 role definitions, 26 skills, evidence and artifact contracts, offline interview/gallery helpers, brand tools, and a trusted host wrapper that enforces pack-specific checks against Core run state and real files.
+
+Run `npm run smoke` from this package to register the Pack and start Creative intake. Set `PINNED_CORE_ARTIFACT` to the extracted Core directory for a standalone installation. The example also supports the sibling Core source checkout used for development.
+
+Version 0.3.12 binds frozen concept sets to their reviewed renders and the published UI finalist to the selection recorded by the director. Publication and recovery resolve the decision against the same run's decision ledger.
+
+Version 0.3.11 resolves a candidate only when its latest attempt, node artifact record and saved output agree on the revision. Earlier attempts remain available for audit.
 
 Version 0.3.8 credits the approved G3 design publication to its delivery. Version 0.3.7 adds the pinned G3 publication workflow and updates the child pack pin for the composed brand foundation workflow.
 
@@ -34,7 +40,7 @@ The pack loads and registers locally. It does not install agents, activate itsel
 
 Legacy graphs remain independently started and keep their existing input shape. C01 and C02 are opt-in workflow-contract entries using Core's exact-version composition node. Their business input is under `input.workflowInput`; company, project, issue, delivery, and authenticated identity remain in the trusted run envelope. C01 returns a brand foundation package only on the accepted path; needs-evidence and direction-pending outcomes produce `rework_required`, which blocks C02. The returned references and decision evidence are data; Core contracts do not attest them. The existing trusted adapter must still validate each task artifact and human decision. G03 creates static visual-concept images; G10/G11 create product structure and representative UI candidates; G04 expands a selected concept into a full responsive website. These outputs have separate contracts. G03 defaults to three concepts when no count is supplied; counts outside 3–5 and conflicting count inputs are rejected. An incomplete concept set cannot become gallery-ready.
 
-For Creative Team 0.3.10, use `brand-foundation-composed@1.0.4`. Its child uses the same release and trusted adapter. Earlier parent versions retain their original child pins.
+For Creative Team 0.3.12, use `brand-foundation-composed@1.0.6`. Its child uses the same release and trusted adapter. Earlier parent versions retain their original child pins.
 
 ## Role structure
 

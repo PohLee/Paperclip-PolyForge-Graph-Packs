@@ -18,14 +18,14 @@ test('published pack registers with the core validator and has the lifecycle inv
     'request-triage', 'product-discovery', 'implementation', 'verification', 'small-change',
     'release-process', 'release-observation', 'production-monitoring', 'requirements-baseline', 'product-experiment', 'competitive-watch',
     'system-architecture', 'code-delivery', 'technical-design', 'design-drift',
-    'system-architecture-workflow', 'code-delivery-workflow', 'architecture-review-composed', 'architecture-review-composed', 'architecture-review-composed', 'architecture-review-composed', 'architecture-review-composed', 'architecture-review-composed', 'architecture-review-composed', 'architecture-review-composed',
+    'system-architecture-workflow', 'code-delivery-workflow', 'architecture-review-composed', 'architecture-review-composed', 'architecture-review-composed', 'architecture-review-composed', 'architecture-review-composed', 'architecture-review-composed', 'architecture-review-composed', 'architecture-review-composed', 'architecture-review-composed', 'architecture-review-composed',
     'request-triage', 'product-discovery', 'external-intel-rerank', 'requirements-baseline', 'requirements-baseline', 'requirements-baseline',
     'technical-design', 'implementation', 'verification', 'code-delivery', 'bug-fast-lane', 'verification',
     'architecture-improvement', 'technical-design', 'retro-correct', 'retro-correct', 'technical-design', 'technical-design', 'implementation', 'verification', 'bug-fast-lane',
     'technical-design', 'technical-design', 'implementation', 'verification', 'technical-design', 'technical-design', 'implementation'
   ]);
   assert.equal(Object.keys(pack.roles).length, 11);
-  assert.equal(new Set(pack.graphs.map(graph => `${graph.id}@${graph.version}`)).size, 53);
+  assert.equal(new Set(pack.graphs.map(graph => `${graph.id}@${graph.version}`)).size, 55);
 });
 
 test('every Graph appears in a company dashboard run view', () => {
@@ -53,7 +53,7 @@ test('every task role and supervisor maps to a documented blueprint', () => {
       assert.match(role.documentDigests[name], /^[a-f0-9]{64}$/);
     }
     assert.ok(role.skills.length > 0);
-    const duties = roleResponsibilities[role.id === 'cto' ? 'cto-caio' : role.id];
+    const duties = roleResponsibilities[role.id];
     assert.ok(duties?.length >= 2);
     for (const duty of duties) assert.ok(role.documents.instruction.includes(duty));
     for (const skillId of role.skills) assert.ok(pack.skills[skillId]?.content.length > 100);
@@ -62,7 +62,7 @@ test('every task role and supervisor maps to a documented blueprint', () => {
 
 test('ADLC department heads report to the company CEO without changing review escalation', () => {
   const reportsTo = {
-    cpo: 'ceo', 'cto-caio': 'ceo', cto: 'ceo',
+    cpo: 'ceo', 'cto-caio': 'ceo', cto: 'cto-caio',
     'internal-product-analyst': 'cpo', 'external-product-analyst': 'cpo',
     'product-manager': 'cpo', 'product-owner': 'cpo',
     'principal-engineer': 'cto-caio', 'lead-engineer': 'cto-caio',
@@ -75,17 +75,16 @@ test('ADLC department heads report to the company CEO without changing review es
     'principal-engineer': 'cto-caio', 'lead-engineer': 'principal-engineer',
     'qa-engineer': 'cto-caio', 'security-engineer': 'cto-caio'
   };
-  assert.equal(pack.version, '0.3.25');
+  assert.equal(pack.version, '0.3.27');
   assert.deepEqual(Object.fromEntries(Object.values(pack.roles).map(role => [role.id, role.reportsToRole])), reportsTo);
   assert.deepEqual(Object.fromEntries(Object.values(pack.roles).map(role => [role.id, role.supervisorRole])), reviewEscalation);
-  assert.equal(Object.values(pack.roles).filter(role => role.reportsToRole === 'ceo').length, 3);
-  assert.equal(Object.values(pack.roles).filter(role => role.reportsToRole !== 'ceo').length, 8);
+  assert.deepEqual(Object.values(pack.roles).filter(role => role.reportsToRole === 'ceo').map(role => role.id).sort(), ['cpo', 'cto-caio']);
   for (const role of Object.values(pack.roles)) {
     assert.match(role.documents.role, /## Organization\n\nReports to /);
     assert.match(role.documents.role, /## Artifact review\n\nDefault review escalation role:/);
     assert.match(role.documents.instruction, /organizational reporting line.*Graph node/s);
   }
-  assert.deepEqual(pack.graphs.filter(graph => graph.id !== 'small-change').map(graph => graph.version), ['0.2.1', '0.2.2', '0.1.7', '0.1.7', '0.1.0', '0.1.0', '0.1.0', '0.1.1', '0.1.0', '0.1.0', '0.1.1', '0.1.0', '0.1.0', '0.1.0', '1.0.1', '1.0.0', '1.0.8', '1.0.7', '1.0.6', '1.0.5', '1.0.4', '1.0.3', '1.0.2', '1.0.1', '0.2.2', '0.2.3', '0.1.0', '0.1.2', '0.1.3', '0.1.4', '0.1.1', '0.1.8', '0.1.8', '0.1.1', '0.1.0', '0.1.9', '0.1.0', '0.1.2', '0.1.1', '0.1.0', '0.1.3', '0.1.4', '0.1.9', '0.1.10', '0.1.1', '0.1.5', '0.1.6', '0.1.10', '0.1.11', '0.1.7', '0.1.8', '0.1.11']);
+  assert.deepEqual(pack.graphs.filter(graph => graph.id !== 'small-change').map(graph => graph.version), ['0.2.1', '0.2.2', '0.1.7', '0.1.7', '0.1.0', '0.1.0', '0.1.0', '0.1.1', '0.1.0', '0.1.0', '0.1.1', '0.1.0', '0.1.0', '0.1.0', '1.0.1', '1.0.0', '1.0.10', '1.0.9', '1.0.8', '1.0.7', '1.0.6', '1.0.5', '1.0.4', '1.0.3', '1.0.2', '1.0.1', '0.2.2', '0.2.3', '0.1.0', '0.1.2', '0.1.3', '0.1.4', '0.1.1', '0.1.8', '0.1.8', '0.1.1', '0.1.0', '0.1.9', '0.1.0', '0.1.2', '0.1.1', '0.1.0', '0.1.3', '0.1.4', '0.1.9', '0.1.10', '0.1.1', '0.1.5', '0.1.6', '0.1.10', '0.1.11', '0.1.7', '0.1.8', '0.1.11']);
   assert.equal(pack.policies.cpoCtoConflict.protocolVersion, 2);
 });
 

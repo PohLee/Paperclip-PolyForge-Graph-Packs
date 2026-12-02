@@ -49,7 +49,7 @@ For brand work, the host passes `input.projectId` and implements `loadBrandConte
 
 ## Run API and enforced checks
 
-Call `startRun`, then dispatch nodes returned by Core. Submit task outputs with `submitNode({runId,nodeId,actor,artifacts,payloads})`; artifact envelopes must match payload identity, and every graph-declared output is required. Use `decideNode({runId,nodeId,actor,outcome,reason})` for decision nodes. The wrapper checks explicit role decision rules and required evidence before Core records a decision. Join and end nodes accept no artifacts. Core remains responsible for graph readiness and transition recording.
+Call `startRun`, then dispatch nodes returned by Core. Submit task outputs with `submitNode({runId,nodeId,actor,artifacts,payloads})`; artifact envelopes must match payload identity, and every graph-declared output is required. Use `decideNode({runId,nodeId,actor,outcome,reason})` for decision nodes. The wrapper checks explicit role decision rules and required evidence before Core records a decision. For G12 `select-final-ui`, a `selected` decision must include exactly one pinned finalist in `artifacts: [{id, version}]` on the initial decision or human resolution. Publication must identify that same finalist and decision. Join and end nodes accept no artifacts. Core remains responsible for graph readiness and transition recording.
 
 The wrapper applies graph-specific checks:
 
@@ -72,7 +72,7 @@ For final artifacts, the wrapper validates schemas and exact links against the r
 
 ### Contracted entries (C01–C02)
 
-The exact child pin is `creative-team@0.3.10 / brand-foundation-contract@1.0.0`. The parent `brand-foundation-composed@1.0.4` calls that child and returns the same `foundation` object. A valid example input is:
+The exact child pin is `creative-team@0.3.12 / brand-foundation-contract@1.0.0`. The parent `brand-foundation-composed@1.0.6` calls that child and returns the same `foundation` object. A valid example input is:
 
 ```json
 {
@@ -93,3 +93,5 @@ Use `createInterviewArtifact()` and `validateInterviewArtifact()` for sourced in
 ## ADLC boundary
 
 `creative_design_handoff` is a versioned creative-side artifact only. This Pack does not register a bridge, mutate ADLC, claim successful transfer, or prove destination compatibility. A separately implemented bridge must validate the destination's live contract, permissions, references, and acceptance before dispatching anything to ADLC.
+
+G3 reads project automation settings through the host's optional per-run `getProjectConfig` callback. When it is absent, the automation ceiling is manual. Creative gateway availability is checked independently of this callback.

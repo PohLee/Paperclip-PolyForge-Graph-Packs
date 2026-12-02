@@ -549,6 +549,8 @@ export function resolveSeatOrder(layers) {
 export function targetEntryVersion(pack, graphId, input) {
   if (pack.id !== 'adlc') return undefined;
   let version;
+  if (graphId === 'bug-fast-lane' && input?.contract_pins) version = '0.1.1';
+  if (graphId === 'code-delivery' && input?.implementation_merge_request) version = '0.1.1';
   if (graphId === 'requirements-baseline') version = '0.1.4';
   if (graphId === 'technical-design' && input?.contract_pins) version = input.architecture_authorization ? '0.1.8' : '0.1.7';
   if (graphId === 'implementation' && input?.contract_merge_receipt) version = '0.1.11';

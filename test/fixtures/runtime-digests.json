@@ -290,5 +290,59 @@
     "packs/adlc-creative-team/graphs/design-publication.mjs": "830f1e0352eb082b02eca19d3293f0c2269cc47bec5934dcfac1fdf1a79f7dc5",
     "packs/adlc-creative-team/runtime/artifact-lineage.mjs": "f2bb7662e17bd796d8f7cfa0c9572e2eed734a874fe73b11ba7312251e8f26af",
     "packs/adlc-creative-team/runtime/host-api.mjs": "b752e5e831f460a737e5a425d5f4ae543141be15734f196badbaa19b7361dba8"
+  },
+  "adlc@0.3.26": {
+    "packs/adlc-creative-team/contracts/contract-pins.mjs": "34dec33d09c876eab237c1514dc9b1565372fdf1b2a6eaee6520a9e5f1162561",
+    "packs/adlc-creative-team/runtime/current-candidate.mjs": "497e54fdb8ea6a9dd80663363f5a65f795f96680075b26e39396e8c9b27a4eff",
+    "packs/adlc/backlog.mjs": "001cb113c2cb944c82fd6134843bf41953241f6006bfa41dc93f00a003065684",
+    "packs/adlc/merge-producers.mjs": "e62fdb40446e79a2633ee02d804fe777cd42781d8b4b5ef5ea13c02ea52e6e06",
+    "packs/adlc/product-method-contracts.mjs": "8aa1a935b63eee465191df807cf1911d276ddd546ea0d7847471e7df3161693c",
+    "packs/adlc/product-review.mjs": "f7afc55dcf5174ad6d60c1f2e986ae1b19d1a6058ecebedd4d20cdffd4dddbd7",
+    "packs/adlc/runtime/engineering-principles.mjs": "dcb094ae81a2be079adefb947541e45d635a21c12e91dafa501c44e5ecce2abd",
+    "packs/adlc/runtime/host-api.mjs": "c7cc74f2f9270707310743d660ee64a9386d0f9e7dfd1477db84a8f28cd98e4e",
+    "packs/adlc/runtime/small-change.mjs": "e9ec2b3240b0a6e58b1bf39c83b868a3c2f2b398fcb4142ad850457bb4a701b8",
+    "packs/adlc/runtime/technical-workflow.mjs": "b8d93bb8815ec4adeb64d87ba1e34c04c0d72078061ef08638a9f8287e78714d",
+    "packs/adlc/runtime/verification-evidence.mjs": "b744a9e645e98c84ec1628857045441076274a8287d0ed354c5d69fb5ffd1802"
+  },
+  "creative-team@0.3.11": {
+    "packs/adlc-creative-team/adapters/brand-tools/context.mjs": "81a525e700e399ab7c22e69c94b89bb1bbac18ae211525e1a676d15259863bce",
+    "packs/adlc-creative-team/adapters/brand-tools/palette.mjs": "85ae3ec12c464eef58593063628035769471b883c984f9e9e02bb9c89fcff473",
+    "packs/adlc-creative-team/adapters/brand-tools/svg.mjs": "9ce41bc26d87392d32d9223fa7ee5a3bcbab4ca825bef620d2fffc0cdf767600",
+    "packs/adlc-creative-team/adapters/concept-gallery/index.mjs": "c8aec5405937dd4c1c5395e9452c8bfdfafb6905eb0b0ef24c0b8080684f02d8",
+    "packs/adlc-creative-team/adapters/image-provider/index.mjs": "da70d95a41e4c25dba1458f050fca469deba20fa803624bc9f4bf24b30b9a7f2",
+    "packs/adlc-creative-team/adapters/interview/index.mjs": "068aef77e86ae871a880e1ad12f8080434160754f7e61b565f5995c1a61875e3",
+    "packs/adlc-creative-team/contracts/contract-pins.mjs": "34dec33d09c876eab237c1514dc9b1565372fdf1b2a6eaee6520a9e5f1162561",
+    "packs/adlc-creative-team/contracts/validate.mjs": "1eb2135e9fdee6228b8c7e7f8b057672f94af23ff4cf576479abfdc4143f311e",
+    "packs/adlc-creative-team/graphs/design-publication.mjs": "830f1e0352eb082b02eca19d3293f0c2269cc47bec5934dcfac1fdf1a79f7dc5",
+    "packs/adlc-creative-team/runtime/artifact-lineage.mjs": "bea18c7b8861285c774d2ea87450d354494c2042ea3150c07c9ee2fd0b314f43",
+    "packs/adlc-creative-team/runtime/current-candidate.mjs": "497e54fdb8ea6a9dd80663363f5a65f795f96680075b26e39396e8c9b27a4eff",
+    "packs/adlc-creative-team/runtime/host-api.mjs": "cb4be2ceff50ed626d01f761ed0c7953f74251e952c818bbd348fb90388e8f7a"
+  },
+  "adlc@0.3.27": {
+    "packs/adlc-creative-team/contracts/contract-pins.mjs": "34dec33d09c876eab237c1514dc9b1565372fdf1b2a6eaee6520a9e5f1162561",
+    "packs/adlc-creative-team/runtime/current-candidate.mjs": "497e54fdb8ea6a9dd80663363f5a65f795f96680075b26e39396e8c9b27a4eff",
+    "packs/adlc/backlog.mjs": "001cb113c2cb944c82fd6134843bf41953241f6006bfa41dc93f00a003065684",
+    "packs/adlc/merge-producers.mjs": "e62fdb40446e79a2633ee02d804fe777cd42781d8b4b5ef5ea13c02ea52e6e06",
+    "packs/adlc/product-method-contracts.mjs": "4759ff97a136439879fa6de4786f66594edb81875b9c510ec060cb459879d665",
+    "packs/adlc/product-review.mjs": "f7afc55dcf5174ad6d60c1f2e986ae1b19d1a6058ecebedd4d20cdffd4dddbd7",
+    "packs/adlc/runtime/engineering-principles.mjs": "dcb094ae81a2be079adefb947541e45d635a21c12e91dafa501c44e5ecce2abd",
+    "packs/adlc/runtime/host-api.mjs": "898d95c9e2f2ffcd9f81c8ec125f43cda55d4e4887661d10820c35409452250f",
+    "packs/adlc/runtime/small-change.mjs": "e9ec2b3240b0a6e58b1bf39c83b868a3c2f2b398fcb4142ad850457bb4a701b8",
+    "packs/adlc/runtime/technical-workflow.mjs": "248748c4d94762a295646c1df7c73af80640a49aadc26e443148d2e9f0443088",
+    "packs/adlc/runtime/verification-evidence.mjs": "475163817449b1ad8dc09a98681e6482c8fdad7154fbade821ae45347eea44a8"
+  },
+  "creative-team@0.3.12": {
+    "packs/adlc-creative-team/adapters/brand-tools/context.mjs": "81a525e700e399ab7c22e69c94b89bb1bbac18ae211525e1a676d15259863bce",
+    "packs/adlc-creative-team/adapters/brand-tools/palette.mjs": "85ae3ec12c464eef58593063628035769471b883c984f9e9e02bb9c89fcff473",
+    "packs/adlc-creative-team/adapters/brand-tools/svg.mjs": "9ce41bc26d87392d32d9223fa7ee5a3bcbab4ca825bef620d2fffc0cdf767600",
+    "packs/adlc-creative-team/adapters/concept-gallery/index.mjs": "65e7d5c5d794895be466a4d1bddc3e1a2ad506b14f5815ca417469282aa10fe0",
+    "packs/adlc-creative-team/adapters/image-provider/index.mjs": "da70d95a41e4c25dba1458f050fca469deba20fa803624bc9f4bf24b30b9a7f2",
+    "packs/adlc-creative-team/adapters/interview/index.mjs": "068aef77e86ae871a880e1ad12f8080434160754f7e61b565f5995c1a61875e3",
+    "packs/adlc-creative-team/contracts/contract-pins.mjs": "34dec33d09c876eab237c1514dc9b1565372fdf1b2a6eaee6520a9e5f1162561",
+    "packs/adlc-creative-team/contracts/validate.mjs": "4e790de1dd103d4f4f722747354937f8e05969f53d1cccdce88f84652d883347",
+    "packs/adlc-creative-team/graphs/design-publication.mjs": "830f1e0352eb082b02eca19d3293f0c2269cc47bec5934dcfac1fdf1a79f7dc5",
+    "packs/adlc-creative-team/runtime/artifact-lineage.mjs": "fdd849ac021b81816586eb7a0d77934a1ef18194cd39bb01052c94fd6d53c48b",
+    "packs/adlc-creative-team/runtime/current-candidate.mjs": "497e54fdb8ea6a9dd80663363f5a65f795f96680075b26e39396e8c9b27a4eff",
+    "packs/adlc-creative-team/runtime/host-api.mjs": "8a5171b3afb408622ea51ae0ad9e5edcc69b874a9d97c1c5f3888916a071280e"
   }
 }

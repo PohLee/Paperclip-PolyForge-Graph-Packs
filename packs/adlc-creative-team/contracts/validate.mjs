@@ -145,7 +145,7 @@ export function validateCreativeArtifact(kind, payload, { requireContractPins = 
     }
     if (key.endsWith('Ref') || key.endsWith('Refs') || key === 'subjectRefs' || key === 'candidateRefs') {
       if (key.endsWith('Refs') || key === 'subjectRefs' || key === 'candidateRefs') {
-        if (!list(value) || value.some(item=>!ref(item))) errors.push(`${key} must contain versioned artifact references`);
+        if (!(key === 'productRefs' ? Array.isArray(value) : list(value)) || value.some(item=>!ref(item))) errors.push(`${key} must contain versioned artifact references`);
       } else if (!ref(value)) errors.push(`${key} must be a versioned artifact reference`);
     } else if (['sources','claims','unknowns','questions','knownAnswers','comparisonCriteria','hypotheses','findings','invariants','pages','sections','states','permissions','ownerRefs','tokens','components','consumers','changes','representativePages','territories','rules','assetRefs','voice','messaging','factBoundaries','acceptanceCriteria','assets','channels','choices','needs','constraints','criteria','scores','rejectionReasons','evaluationTasks','baselineDelta','relationships','tradeoffs','candidates','checks','uses','concepts','options','measurements','sections','productRefs','structure','hierarchy','materials','sku','phases','dependencies','metrics'].includes(key)) {
       const mayBeEmpty=['claims','unknowns','knownAnswers','findings','questions','tokens','components','consumers','constraints','rejectionReasons','baselineDelta','tradeoffs','checks','productRefs','sku','dependencies'].includes(key);
@@ -159,8 +159,7 @@ export function validateCreativeArtifact(kind, payload, { requireContractPins = 
       if (kind==='concept_selection'&&key==='disposition'&&value!=='preference') errors.push('selection records preference only');
     } else if (['requestedCount'].includes(key)) {
       if (![3,4,5].includes(value)) errors.push(`${key} must be 3, 4, or 5`);
-    } else if (['disposition'].includes(key)) {
-      if (!text(value)) errors.push(`${key} must be a non-empty disposition`);
+
     } else if (['reviewerExecutionId'].includes(key)) {
       if (!text(value)) errors.push(`${key} must be a non-empty trusted execution identity`);
     } else if (['subjectAuthorExecutionIds'].includes(key)) {

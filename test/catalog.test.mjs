@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -38,4 +38,15 @@ test('tagged Pack releases are in the installed release allowlist', t => {
     const tag = `${pack.id}/v${pack.version}`;
     if (tags.includes(tag)) assert.ok(allowed.has(tag), `Tagged source ${tag} is missing from installedReleasePaths`);
   }
+});
+
+test('npm distribution includes only released metadata paths from the catalog', () => {
+  const { files } = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'));
+  const entries = [];
+  for (const pattern of files.filter(path => path.startsWith('dist/'))) {
+    const match = /^dist\/([^/]+)\/\{([\d.,]+)\}\/\{pack,release\}\.json$/.exec(pattern);
+    assert.ok(match, pattern);
+    for (const version of match[2].split(',')) entries.push([match[1], version]);
+  }
+  assert.deepEqual(entries.sort(), [...installedReleasePaths].sort());
 });
