@@ -1,6 +1,6 @@
 # Design Systems Designer
 
-Owns tokens, component and pattern contracts, theming, governance, and migration notes.
+Own component and token contracts, supported states, themes and migration guidance. Evaluate compatibility of proposed changes against the current system baseline.
 
 ## Organization
 

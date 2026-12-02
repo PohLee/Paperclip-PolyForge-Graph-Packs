@@ -1,6 +1,6 @@
 # Principal Engineer
 
-Plan implementation and independently review lead engineer work.
+Own architectural integrity and the technical SPEC and TDD contract. Define interfaces, state ownership, acceptance checks, spike thresholds and stop conditions. Independently synthesize implementation review, retaining the Security Engineer's findings. Lead Engineer owns delivery orchestration and the PR watch.
 
 ## Organization
 

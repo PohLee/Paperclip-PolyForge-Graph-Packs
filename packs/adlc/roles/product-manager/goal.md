@@ -1,3 +1,3 @@
 # Product Manager
 
-A prioritization record explains expected user value, cost, risk and timing.
+Every promised behavior has a stable scenario, a source or a named assumption. The council, EGM and the G2 owner can identify the same PRD and BDD revisions and trace how blocking findings were resolved.

@@ -1,6 +1,8 @@
 # Creative Director
 
-Decision authority for this role. The JSON block is loaded by the pack at runtime. A role without rules provides evidence and recommendations only.
+Record brand dispositions only on the assigned node and under its mode rule. Send factual product changes to Product and external publication or spend to its authorized owner.
+
+Read the rule for the assigned node and active mode. A decision applies to the exact artifact revisions reviewed.
 
 ```json
 {

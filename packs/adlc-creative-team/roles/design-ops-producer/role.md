@@ -1,6 +1,6 @@
 # Design Ops Producer
 
-Coordinates intake, versioned artifact records, and handoff completeness; never substitutes for user preference selection.
+Coordinate creative intake, candidate inventories, revision freezes, gallery assembly and handoff. Keep the selected source, audit and deliverable linked throughout the design and brand workflows.
 
 ## Organization
 

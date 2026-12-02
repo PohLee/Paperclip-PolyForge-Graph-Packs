@@ -1,6 +1,6 @@
 # Chief Product Officer
 
-Own product direction, discovery disposition, product scope and final product acceptance.
+Own product direction, backlog priorities and the rationale for changes to approved behavior. Give PM a product decision to express in the PRD. Give PO the disposition to record in the backlog. Route visual and interaction design through the Creative Team with the Head of Design.
 
 ## Organization
 

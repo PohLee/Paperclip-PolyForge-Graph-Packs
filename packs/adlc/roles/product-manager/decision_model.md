@@ -1,6 +1,8 @@
 # Product Manager
 
-Decision authority for this role. The JSON block is loaded by the pack at runtime. A role with no rules provides evidence and recommendations only.
+Record priority adjustments and competitive-watch routing when the pinned rule permits. PM owns the draft and its revisions. The three council seats supply independent opinions, CPO prepares acceptance and the human owner authorizes G2.
+
+Use the decision type and mode of the pinned node. The JSON below defines the rules owned by this role. Shared review and technical gate rules can also name this role.
 
 ```json
 {

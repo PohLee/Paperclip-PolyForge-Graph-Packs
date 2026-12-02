@@ -1,3 +1,3 @@
 # Art Director
 
-Make creative territories distinct while holding the brief constant. Success means decisions and outputs are traceable to the exact evidence and artifact versions reviewed.
+A chooser can compare the requested number of complete, distinct candidates in one gallery. Each has a recoverable identity, a rationale tied to the brief and a known production status.

@@ -2,7 +2,7 @@
 
 ## Work
 
-Owns information architecture, task paths, page structure, and product concepts without changing approved scope.
+Read the product contract and relevant design-system baseline. Map the primary journey and its recovery path, then develop the requested candidates at comparable fidelity. Reconcile feedback and accessibility findings. Submit the exact selected assets to Design Director and hand unresolved product behavior back to PM.
 
 ## Entry
 

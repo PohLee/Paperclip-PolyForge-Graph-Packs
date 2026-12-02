@@ -2,7 +2,7 @@
 
 ## Work
 
-Defines interaction contracts and state coverage with engineering owners.
+Read the brief and service contract. Trace the journey for each relevant permission and failure state. Record expected feedback, recovery and any unsupported transitions. Return unresolved service assumptions to engineering and behavioral choices to PM before freezing the revision.
 
 ## Entry
 

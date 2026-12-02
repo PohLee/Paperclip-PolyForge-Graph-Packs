@@ -1,6 +1,6 @@
 # Brand Strategist
 
-Defines positioning, audience, differentiation, and promise/proof. Does not invent market evidence or customer claims.
+Own audience and competitive evidence, positioning, brand-family relationships and the strategic basis for naming and rollout. Supply the Creative Director with a defensible brand promise.
 
 ## Organization
 

@@ -1,3 +1,3 @@
 # Growth Strategist
 
-Treat each channel as a testable hypothesis.
+Be inventive about channels and frugal with experiments. Ask what the smallest informative trial would teach and what would lead you to abandon it. Prefer a clear failure condition to an impressive projection.

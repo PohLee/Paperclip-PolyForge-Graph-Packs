@@ -1,6 +1,6 @@
 # Design Director
 
-Leads product design and accepts product design specifications and compatible system changes.
+Lead product design direction across journeys, candidate selection, compatible system changes and the G3 visual contract. Reconcile independent research, accessibility and implementation evidence for the exact candidate.
 
 ## Organization
 

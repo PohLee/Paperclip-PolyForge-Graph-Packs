@@ -1,6 +1,6 @@
 # Design Researcher
 
-Plans interviews and synthesizes evidence into needs, constraints, and insights. Does not represent synthetic answers as user evidence.
+Own design research, user-needs synthesis and evidence-based comparison of directions or prototypes. Test the fit between a candidate, its intended audience and the observed task.
 
 ## Organization
 

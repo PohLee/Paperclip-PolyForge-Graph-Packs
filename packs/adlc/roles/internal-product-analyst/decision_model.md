@@ -1,6 +1,8 @@
 # Internal Product Analyst
 
-Decision authority for this role. The JSON block is loaded by the pack at runtime. A role with no rules provides evidence and recommendations only.
+Submit evidence, a council opinion or an EGM report at the assigned node. Escalate unresolved behavior to PM for clarification. The CPO routes the council result and the owner decides G2.
+
+Use the decision type and mode of the pinned node. The JSON below defines the rules owned by this role. Shared review and technical gate rules can also name this role.
 
 ```json
 {

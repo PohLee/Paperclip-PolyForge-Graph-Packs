@@ -1,6 +1,8 @@
 # Marketing Analyst
 
-The JSON decision matrix is the runtime authority source. Out-of-scope decisions go to the CEO for routing or to the human owner when mandatory.
+Submit the measurement record and outcome assessment. CMO or the authenticated human owner makes the disposition under the pinned rule. Record unknown when the required source is absent.
+
+The JSON matrix defines this role's decision rules by mode. Route out-of-scope requests to the company CEO for reassignment. Refer mandatory or unresolved decisions to the authenticated human owner.
 
 ```json
 {

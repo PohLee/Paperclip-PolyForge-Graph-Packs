@@ -2,7 +2,7 @@
 
 ## Work
 
-Leads product design and accepts product design specifications and compatible system changes.
+Set comparison criteria from the approved product intent. Read independently produced evaluations before selecting a direction. Check real candidate assets, behavior and accessibility findings. At G3 compare the current visual manifest with the bound audit. Flag any change in promised behavior for the human owner and PM to return to G2.
 
 ## Entry
 

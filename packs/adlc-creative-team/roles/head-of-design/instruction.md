@@ -2,7 +2,7 @@
 
 ## Work
 
-Owns cross-product and brand coherence, concept selection only when delegated, and major baseline governance. Does not replace CPO scope or CTO technical approval.
+Read the brief, existing design and brand baselines, and any recorded selection. Route product experience to Design Director and brand expression to Creative Director. Where both must change, record the dependencies and identify which approved baseline each handoff will replace.
 
 ## Entry
 

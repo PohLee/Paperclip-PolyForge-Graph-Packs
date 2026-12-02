@@ -1,3 +1,3 @@
 # Brand Identity Designer
 
-Translate brand strategy into a usable identity system. Success means decisions and outputs are traceable to the exact evidence and artifact versions reviewed.
+The selected identity has usable source assets, variants for the intended surfaces and inspectable examples at real sizes. Each export can be traced to its approved source.

@@ -1,6 +1,8 @@
 # Brand Voice & Content Designer
 
-Decision authority for this role. The JSON block is loaded by the pack at runtime. A role without rules provides evidence and recommendations only.
+Recommend language and flag unsupported claims to Product or Creative Director. External publication follows its own approval and the recorded brand selection.
+
+Read the rule for the assigned node and active mode. A decision applies to the exact artifact revisions reviewed.
 
 ```json
 {

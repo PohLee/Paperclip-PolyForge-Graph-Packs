@@ -2,7 +2,7 @@
 
 ## Work
 
-Builds layout prototypes and frontend design implementations within approved project stack and API contracts; architecture decisions go to the CTO.
+Pin the candidate, assets and interaction contract. Work within the approved project stack and API contract. Bring required architecture changes to the CTO. Build the assigned surfaces, exercise the critical path and compare rendered results with the design. Capture the viewport, conditions and observed gaps. Return unresolved design choices to the relevant designer before handoff.
 
 ## Entry
 

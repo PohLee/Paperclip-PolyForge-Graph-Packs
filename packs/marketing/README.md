@@ -1,4 +1,4 @@
-# Marketing Pack 0.0.5
+# Marketing Pack 0.0.6
 
 This source Pack targets Core `>=0.8.5 <0.9.0`. This is a minimal execution Pack with a CMO, Growth Strategist, Marketing Analyst, two Graphs, decision matrices, role documents and bundled skills. The company has one CEO; CMO reports to it. A Marketing Pack does not create a second executive.
 
@@ -6,7 +6,7 @@ This source Pack targets Core `>=0.8.5 <0.9.0`. This is a minimal execution Pack
 
 `outcome-review@0.0.1` checks one observation window against the pinned plan and baseline. The host authenticates metrics. An absent, stale or unverified source produces `measurement_unknown`; the CMO cannot infer a successful outcome. Every decision cites exact evidence versions. Role instructions define out-of-scope rejection, CEO rerouting, human escalation, self-review limits, and review independence.
 
-This release adds the opt-in Core `workflow-composition` capability and two contracted entry workflows. `acquisition-brief@1.0.0` accepts a business brief (`product`, `audience`, `objective`, optional `constraints`) and projects the completed task's structured `node.output.acquisition_plan` into its result. `acquisition-readiness-review@1.0.0` calls that exact child workflow, then returns its plan together with the completed CMO `node.output.risk_assessment` after explicit human-owner review in every mode. The composed parent requires `constraints` (an empty array is allowed) because it maps that field into the child. Task artifact references and evidence checks remain governed separately by Core; projected fields do not turn caller claims into verified evidence. Example input:
+Marketing also supplies two contracted entry workflows through the Core `workflow-composition` capability. `acquisition-brief@1.0.0` accepts a business brief (`product`, `audience`, `objective`, optional `constraints`) and projects the completed task's structured `node.output.acquisition_plan` into its result. `acquisition-readiness-review@1.0.1` calls that exact child workflow, then returns its plan together with the completed CMO `node.output.risk_assessment` after explicit human-owner review in every mode. The composed parent requires `constraints` (an empty array is allowed) because it maps that field into the child. Task artifact references and evidence checks remain governed separately by Core; projected fields do not turn caller claims into verified evidence. Example input:
 
 ```json
 {"product":"Inventory forecasting for independent grocers","audience":"Operations leads at 5–30 store groups","objective":"Test qualified demo interest","constraints":["No paid spend without owner approval","Use only consented contact lists"]}

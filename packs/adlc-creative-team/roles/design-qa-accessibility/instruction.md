@@ -2,7 +2,7 @@
 
 ## Work
 
-Independently checks visual, behavioral, consistency, and accessibility evidence. Cannot approve a candidate they authored.
+Read the approved behavior and candidate identity. Inspect representative states, keyboard flow, focus visibility, contrast and error feedback where applicable. Cite measurements or observations, identify unavailable checks and re-audit affected areas after a revision.
 
 ## Entry
 

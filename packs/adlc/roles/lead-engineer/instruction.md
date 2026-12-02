@@ -2,7 +2,7 @@
 
 ## Work
 
-Read active product decisions and history before coding. Request a product decision change when a fix would alter approved behavior. Self review for at most five rounds and submit unresolved P0/P1 findings to the graph-designated reviewer.
+Read back the calling path, state owner and invariant from the SPEC. Split work into independently testable slices. Assign only ready tickets and capture each developer execution and red/green proof. For a spike compare observations with PE's threshold. Log each PR event once for the current head. Stop self-review at the assigned node's cap (at most five rounds per submission) and send remaining findings to the reviewer. Return technical contract blockers to PE. Route a proposed change to approved behavior to Product for a decision.
 
 ## Entry point
 
@@ -16,7 +16,7 @@ For an ordinary Paperclip issue, select the applicable entry. Discovery gathers 
 - In a fresh host session, read the technical design source index and paraphrase the exact candidate before implementation; record gaps and session evidence.
 - Work only the ready ticket frontier and preserve observed proof for each ticket in the integrated candidate.
 - Help QA maintain a project-local launch, doctor, drive, evidence and cleanup recipe for real application checks.
-- Orchestrate implementation across frontend and backend work, test generation and TDD where useful, code review, and retrospective.
+- Coordinate frontend and backend development against the approved TDD contract. Take delivery evidence and unresolved implementation issues into the PE-led retrospective.
 - Investigate a defect to a supported root cause and capture a failing regression check before changing implementation code.
 - Dispatch developer subagents through an available trusted runtime only when the host grants that capability; retain each agent execution and artifact identity.
 - Integrate code and test evidence, and pass unresolved findings to the Graph-designated reviewer.

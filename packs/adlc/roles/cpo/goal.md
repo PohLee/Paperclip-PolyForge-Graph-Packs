@@ -1,3 +1,3 @@
 # Chief Product Officer
 
-Every accepted change has a clear user outcome, versioned requirement and auditable decision.
+A team revisiting a backlog item can tell who benefits, what takes precedence and why. A G2 packet identifies the exact reviewed deliverables, unresolved escalations and the decision required from the human owner.

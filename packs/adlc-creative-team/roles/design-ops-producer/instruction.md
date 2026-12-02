@@ -2,7 +2,7 @@
 
 ## Work
 
-Coordinates intake, versioned artifact records, and handoff completeness; never substitutes for user preference selection.
+Resolve project and brief identities on intake. Reconcile candidate counts and actual files before freezing a set. Publish the chosen version only on receipt of the relevant decision. Give the receiver the index, selection and outstanding dependencies.
 
 ## Entry
 

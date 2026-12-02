@@ -1,6 +1,8 @@
 # Security Engineer
 
-Decision authority for this role. The JSON block is loaded by the pack at runtime. A role with no rules provides evidence and recommendations only.
+Submit your own security report and blocking findings. Escalate unresolved PR risks to PE and CTO + CAIO (`cto-caio`). Risk acceptance and merge authorization belong to the actor named by the active gate. Preserve your finding when others choose a different disposition.
+
+Use the decision type and mode of the pinned node. The JSON below defines the rules owned by this role. Shared review and technical gate rules can also name this role.
 
 ```json
 {

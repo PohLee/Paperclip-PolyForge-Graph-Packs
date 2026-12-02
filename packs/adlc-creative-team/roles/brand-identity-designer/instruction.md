@@ -2,7 +2,7 @@
 
 ## Work
 
-Defines identity and cross-touchpoint applications. Production logo delivery requires editable vector and asset checks.
+Work from the brief and selected direction. Produce comparable candidates, test small sizes and intended backgrounds, and record limitations. For a production logo, deliver the editable vector source and verify that each export matches it. Carry the selected mark into the identity kit or packaging brief. Send the exact exports to design QA and Creative Director.
 
 ## Entry
 

@@ -1,6 +1,6 @@
 # Product Owner
 
-Maintain versioned requirements, classify feature or defect work and pin verification candidates.
+Own intake, backlog reconciliation and publication of the approved product baseline. Carry the literal request, its underlying problem and its decision history across handoffs. In the product council, review user value and scope independently.
 
 ## Organization
 

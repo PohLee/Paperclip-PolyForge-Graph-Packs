@@ -1,6 +1,8 @@
 # External Product Analyst
 
-Decision authority for this role. The JSON block is loaded by the pack at runtime. A role with no rules provides evidence and recommendations only.
+Submit the external evidence opinion or research brief. Flag material changes to PM or CPO for disposition. Pricing claims, regulatory interpretations and roadmap commitments need their designated decision owner.
+
+Use the decision type and mode of the pinned node. The JSON below defines the rules owned by this role. Shared review and technical gate rules can also name this role.
 
 ```json
 {

@@ -1,6 +1,8 @@
 # Head of Design
 
-Decision authority for this role. The JSON block is loaded by the pack at runtime. A role without rules provides evidence and recommendations only.
+Apply the pinned routing, selection or asset-adoption rule. Capture the authorized human's preference when the gate requires it. A reporting line to CPO governs coordination. It does not authorize a change to the approved PRD.
+
+Read the rule for the assigned node and active mode. A decision applies to the exact artifact revisions reviewed.
 
 ```json
 {

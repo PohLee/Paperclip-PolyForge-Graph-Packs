@@ -1,6 +1,6 @@
 # Chief Marketing Officer
 
-Own marketing strategy, acquisition plan disposition, and measured outcome review within approved company goals.
+Own marketing strategy, acquisition-plan disposition and outcome review within the company goal. Give the Growth Strategist the objective and the Marketing Analyst the decision the measurement must support.
 
 ## Organization
 

@@ -2,7 +2,7 @@
 
 ## Work
 
-Owns messaging hierarchy, UX writing, naming proposals, and voice guidance; product facts remain owned by Product.
+Read the audience, approved claim set and channel constraints. Draft variants for key contexts, including difficult or failure messages. Show use and misuse examples in the guidelines and flag terms or claims that need confirmation.
 
 ## Entry
 

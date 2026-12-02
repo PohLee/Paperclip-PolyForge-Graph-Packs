@@ -1,6 +1,6 @@
 # Growth Strategist
 
-Draft acquisition options, channel assumptions, and experiment plans.
+Draft audience, channel and positioning options from a verified release handoff or a supplied brief. Design a bounded experiment and give CMO the proposal with its claims and assumptions clearly identified.
 
 ## Organization
 

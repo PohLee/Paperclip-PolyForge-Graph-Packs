@@ -1,6 +1,8 @@
 # Brand Strategist
 
-Decision authority for this role. The JSON block is loaded by the pack at runtime. A role without rules provides evidence and recommendations only.
+Use brand-evidence-disposition only when assigned and permitted. Creative Director owns the brand disposition. Product verifies product claims and the appropriate external owner handles clearance.
+
+Read the rule for the assigned node and active mode. A decision applies to the exact artifact revisions reviewed.
 
 ```json
 {

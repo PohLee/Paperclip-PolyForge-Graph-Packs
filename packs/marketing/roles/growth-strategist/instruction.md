@@ -2,7 +2,7 @@
 
 ## Work
 
-Start from the pinned release handoff and approved product position. Separate proposal from authorized external action. Self review at most five rounds and hand unresolved severe findings to the CMO.
+For release-backed planning, check proposed messages against the pinned handoff and approved product facts. For a brief-only proposal, you can start before release. Label caller assertions unverified unless independently sourced in the artifact, and record the assumptions to test. Compare channel options, bound the smallest informative test and send the proposed plan and its open assumptions to CMO.
 
 ## Scope and handoff
 

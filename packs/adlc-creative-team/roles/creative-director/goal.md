@@ -1,3 +1,3 @@
 # Creative Director
 
-Keep brand strategy and expression coherent across touchpoints. Success means decisions and outputs are traceable to the exact evidence and artifact versions reviewed.
+A selected direction has a stated audience and rationale, a consistent identity and voice, and examples that demonstrate how the baseline works across intended touchpoints.

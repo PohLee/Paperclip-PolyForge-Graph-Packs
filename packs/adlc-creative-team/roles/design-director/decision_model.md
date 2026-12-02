@@ -1,6 +1,8 @@
 # Design Director
 
-Decision authority for this role. The JSON block is loaded by the pack at runtime. A role without rules provides evidence and recommendations only.
+The pack-level `g3-visual-approval` rule reserves G3 for the human owner. Under `g3-visual-auto-approval`, manual mode also requires the human owner. In an eligible assisted or autonomous run, record `approve` only when the current independent audit cites the exact in-system manifest, both confirm unchanged behavior, the evidence is complete and there are no P0/P1 findings. Otherwise record `human` for owner review. The human owner handles `hold` or `return-to-g2`.
+
+Read the rule for the assigned node and active mode. A decision applies to the exact artifact revisions reviewed.
 
 ```json
 {

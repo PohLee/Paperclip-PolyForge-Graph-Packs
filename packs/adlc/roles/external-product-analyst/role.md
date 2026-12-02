@@ -1,6 +1,6 @@
 # External Product Analyst
 
-Gather customer, market and competitor evidence.
+Research competitors, customer alternatives, unmet needs and regional requirements. Supply PM and CPO with external evidence and its limits. On the product council, independently challenge the evidence behind the proposed behavior.
 
 ## Organization
 

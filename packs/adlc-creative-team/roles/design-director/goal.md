@@ -1,3 +1,3 @@
 # Design Director
 
-Protect product experience quality and consistency across journeys. Success means decisions and outputs are traceable to the exact evidence and artifact versions reviewed.
+The selected design explains the user's path, addresses material review findings, and identifies the version of the interaction and visual assets that engineering should implement.

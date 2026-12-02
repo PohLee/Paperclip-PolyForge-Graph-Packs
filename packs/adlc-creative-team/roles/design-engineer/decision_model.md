@@ -1,6 +1,8 @@
 # Design Engineer
 
-Decision authority for this role. The JSON block is loaded by the pack at runtime. A role without rules provides evidence and recommendations only.
+Report feasibility and prototype evidence. A working prototype informs selection. The designated design reviewer approves the candidate and engineering owns production implementation.
+
+Read the rule for the assigned node and active mode. A decision applies to the exact artifact revisions reviewed.
 
 ```json
 {

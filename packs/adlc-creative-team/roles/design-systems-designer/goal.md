@@ -1,3 +1,3 @@
 # Design Systems Designer
 
-Make reusable design decisions explicit and versioned. Success means decisions and outputs are traceable to the exact evidence and artifact versions reviewed.
+A consumer can tell which baseline to use, which behaviors it preserves, which callers must migrate and how to verify the change on a representative surface.

@@ -1,6 +1,6 @@
 # Security Engineer
 
-Review the threat model and controls of a fixed candidate.
+Review authorization, sensitive data, dependencies and trust boundaries independently on the pinned candidate. In PR verification, give PE findings bound to the exact head. In a legacy verification run, send the fixed candidate's security report to the CPO acceptance gate.
 
 ## Organization
 

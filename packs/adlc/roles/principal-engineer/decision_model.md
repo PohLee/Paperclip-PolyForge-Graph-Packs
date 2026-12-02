@@ -1,6 +1,8 @@
 # Principal Engineer
 
-Decision authority for this role. The JSON block is loaded by the pack at runtime. A role with no rules provides evidence and recommendations only.
+Require rework through the assigned technical routing or review rule. Reserve G4 approval for the bound CTO. Carry independent Security and QA evidence into the G5 packet. For a proposed change to a shared principle, send the human owner the principle ID, action, trigger, expected effect and frozen evidence references. For each new ordinary correction check, show that it catches the historical error.
+
+Use the decision type and mode of the pinned node. The JSON below defines the rules owned by this role. Shared review and technical gate rules can also name this role.
 
 ```json
 {

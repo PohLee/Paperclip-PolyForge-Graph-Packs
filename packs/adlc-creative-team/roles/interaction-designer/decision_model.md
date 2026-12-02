@@ -1,6 +1,8 @@
 # Interaction Designer
 
-Decision authority for this role. The JSON block is loaded by the pack at runtime. A role without rules provides evidence and recommendations only.
+Describe feasible interaction choices and record the agreed contract. Product settles behavioral promises. The designated director or human owner approves the design at the relevant gate.
+
+Read the rule for the assigned node and active mode. A decision applies to the exact artifact revisions reviewed.
 
 ```json
 {
