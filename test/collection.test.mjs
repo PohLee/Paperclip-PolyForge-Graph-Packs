@@ -13,7 +13,7 @@ test('collection exports independent Pack releases and keeps ADLC default', asyn
   assert.equal(pack, adlcPack);
   assert.deepEqual(Object.keys(packCatalog), ['adlc','marketing','creative-team']);
   assert.equal(packCatalog['creative-team'], creativeTeamPack);
-  assert.deepEqual(packs.map(item => `${item.id}@${item.version}`), ['adlc@0.3.24','marketing@0.0.6','creative-team@0.3.9']);
+  assert.deepEqual(packs.map(item => `${item.id}@${item.version}`), ['adlc@0.3.25','marketing@0.0.7','creative-team@0.3.10']);
   const engine = new GraphEngine();
   for (const item of packs) {
     assert.deepEqual(item.compatibility.contracts, CORE_RUNTIME.contracts);
@@ -29,6 +29,21 @@ test('collection exports independent Pack releases and keeps ADLC default', asyn
     for (const role of Object.values(item.roles)) {
       assert.ok(role.skills.includes('temporary-agent-snapshot'));
       assert.match(`${role.documents.role}\n${role.documents.instruction}`, /bundled `temporary-agent-snapshot` skill/);
+    }
+  }
+});
+
+test('packaged role goals separate long-term aims and quarterly OKRs from delivery review criteria', () => {
+  for (const pack of packs) {
+    for (const role of Object.values(pack.roles)) {
+      const { goal, role: mandate } = role.documents;
+      const label = `${pack.id}:${role.id}`;
+      assert.deepEqual([...goal.matchAll(/^## (.+)$/gm)].map(match => match[1]),
+        ['Long-term goal', 'Quarterly OKRs'], label);
+      assert.match(goal, /## Long-term goal\n\n\S[^\n]+\n\n## Quarterly OKRs\n\n\S/, label);
+      const criteria = mandate.split('## Review criteria\n\n')[1]?.split('\n\n## ')[0];
+      assert.ok(criteria?.trim(), label);
+      assert.ok(!goal.includes(criteria.trim()), label);
     }
   }
 });

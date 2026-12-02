@@ -29,6 +29,7 @@ export const graphs = [
     nodes:[task('draft-acquisition-brief','growth-strategist','cmo','Draft a bounded acquisition proposal from the caller-supplied product, audience, objective and constraints. Label supplied assertions as unverified unless independently sourced in the artifact; state testable channel hypotheses, measures, budget boundary, owner, timing, stop conditions and open questions. Do not claim a release, baseline, approval, or observed result from this input, and do not publish, message or spend.',['acquisition_plan']),end('brief-recorded','acquisition_brief_recorded')],
     edges:[edge('draft-acquisition-brief','brief-recorded')]
   },
+  acquisitionReadinessReview('1.0.2', '0.0.7'),
   acquisitionReadinessReview('1.0.1', '0.0.6'),
   acquisitionReadinessReview('1.0.0', '0.0.5'),
   {

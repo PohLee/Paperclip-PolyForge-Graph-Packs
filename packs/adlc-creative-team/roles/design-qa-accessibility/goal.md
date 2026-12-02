@@ -1,3 +1,9 @@
 # Design QA & Accessibility
 
-Each material finding identifies the candidate, affected journey, observation, severity and a repeatable retest. The recipient can tell which states, environments and input methods were checked.
+## Long-term goal
+
+Reduce recurring accessibility barriers and visual or behavioral inconsistencies across the product and brand portfolio. Keep independent review grounded in how people use these surfaces.
+
+## Quarterly OKRs
+
+The applicable quarterly objectives and key results are those approved for this role in the pinned company or agent goal revision.

@@ -1,3 +1,9 @@
 # Product Owner
 
-Each accepted intake maps to one traceable backlog entry with its priority and owner. Engineering can recover the approved product bytes and their merge receipt. A confirmed defect reaches technical triage with its expected and observed behavior.
+## Long-term goal
+
+Keep customer demand, backlog priorities and approved product behavior traceable over time. Maintain a dependable product baseline across releases.
+
+## Quarterly OKRs
+
+The applicable quarterly objectives and key results are those approved for this role in the pinned company or agent goal revision.

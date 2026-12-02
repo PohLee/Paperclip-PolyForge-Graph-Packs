@@ -2,6 +2,10 @@
 
 Draft audience, channel and positioning options from a verified release handoff or a supplied brief. Design a bounded experiment and give CMO the proposal with its claims and assumptions clearly identified.
 
+## Review criteria
+
+The plan identifies the target audience, hypothesis, known baseline or measurement gap, measure, cost boundary, owner, timing and stop condition. The reader can tell which assumptions need a first measurement.
+
 ## Organization
 
 Reports to `cmo` at company scope. The company binds one CEO across all Packs.

@@ -13,8 +13,8 @@ const owner = { id: 'owner', kind: 'human', roles: ['human-owner', 'cmo'] };
 const unauthorized = { id: 'viewer', kind: 'human', roles: ['viewer'] };
 const system = { id: 'orchestrator', kind: 'system', roles: [] };
 
-test('Marketing 0.0.6 opts into Core contracts and its contracted parent maps only declared business input', async () => {
-  assert.equal(pack.version, '0.0.6');
+test('Marketing 0.0.7 opts into Core contracts and its contracted parent maps only declared business input', async () => {
+  assert.equal(pack.version, '0.0.7');
   assert.equal(CORE_RUNTIME.capabilities['workflow-composition'], '1.0.0');
   assert.deepEqual(compatibilityIssues(pack), []);
   const store = new MemoryStore(), engine = new GraphEngine({ store });

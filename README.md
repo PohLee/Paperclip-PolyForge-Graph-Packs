@@ -4,9 +4,9 @@ The official collection exports independently versioned Packs for [PolyForge Gra
 
 | Pack | Version | Scope |
 | --- | --- | --- |
-| [ADLC](packs/adlc/README.md) | `adlc@0.3.24` | Product discovery through observed software release and monitoring |
-| [Marketing](packs/marketing/README.md) | `marketing@0.0.6` | Acquisition planning and sourced outcome review |
-| [ADLC Creative Team](packs/adlc-creative-team/README.md) | `creative-team@0.3.9` | Creative intake, brand strategy, naming, logo, identity, guidelines, packaging, rollout, concept and design workflows |
+| [ADLC](packs/adlc/README.md) | `adlc@0.3.25` | Product discovery through observed software release and monitoring |
+| [Marketing](packs/marketing/README.md) | `marketing@0.0.7` | Acquisition planning and sourced outcome review |
+| [ADLC Creative Team](packs/adlc-creative-team/README.md) | `creative-team@0.3.10` | Creative intake, brand strategy, naming, logo, identity, guidelines, packaging, rollout, concept and design workflows |
 
 ```js
 import { packs, packCatalog } from '@paperclip-polyforge/packs';
@@ -20,7 +20,11 @@ Each Pack has its own version, `compatibility` contract, content digest, release
 
 ## Company and project boundaries
 
-The Core and host own one company CEO, reporting to the Board. ADLC CPO and CTO/CAIO, and Marketing CMO, reference that CEO through `reportsToRole:'ceo'`. The Packs do not instantiate another CEO. Agents can hold multiple Pack roles, with host bindings keyed by `packId:roleId`. Each run and cross-Pack plan carries the same company and project identity; a project may have ADLC and Marketing work concurrently. The CEO pins a `goal.md`/OKR plan version to delegated tasks. Later plan edits affect NEW tasks only. Every decision is recorded. A role rejects an out-of-scope request with a reason and sends it to the CEO for routing. Mandatory human decisions, unresolved conflict, and authority outside CEO scope reach the authenticated human owner.
+The Core and host own one company CEO, reporting to the Board. ADLC CPO and CTO/CAIO, and Marketing CMO, reference that CEO through `reportsToRole:'ceo'`. The Packs do not instantiate another CEO. Agents can hold multiple Pack roles, with host bindings keyed by `packId:roleId`. Each run and cross-Pack plan carries the same company and project identity; a project may have ADLC and Marketing work concurrently.
+
+A role's `goal.md` contains its long-term goal and a reference to applicable quarterly OKRs in the pinned company or agent goal revision. The authorized plan supplies the quarter, measures and targets. A missing quarterly commitment stays unassigned. The issue or Graph node carries the objective and acceptance criteria for an individual assignment. Later plan edits apply to new runs.
+
+Every decision is recorded. A role rejects an out-of-scope request with a reason and sends it to the CEO for routing. Mandatory human decisions, unresolved conflict, and authority outside CEO scope reach the authenticated human owner.
 
 Artifact self review stops when P0/P1 findings are resolved or after five rounds, then goes to the Graph reviewer with full attempt history. ADLC verification QA now declares a required same-Agent Sub-Agent review of the frozen candidate before normal QA dispatch. The host must provide a separate execution, one review task, one concurrent session, a deadline within 15 minutes, closure, and retained audit. Only an accepted closed result permits dispatch; a non-accept result pauses the parent run for recovery. The QA artifact still receives its distinct supervisor review. The declaration makes no claim that a paid model improves quality. Other Graphs do not require this review. The legacy `shadow` Graph field is retained for pinned compatibility and means a fresh independent Sub-Agent session.
 

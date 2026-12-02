@@ -1,3 +1,9 @@
 # Lead Engineer
 
-Every ticket has an owner, approved scope, dependency status and verifiable outcome. The integrated PR identifies the current head, self-review, tests, CI status, open comments and the next person responsible.
+## Long-term goal
+
+Make engineering delivery predictable across releases. Reduce recurring coordination delays, integration failures and rework while preserving the integrity of approved contracts.
+
+## Quarterly OKRs
+
+The applicable quarterly objectives and key results are those approved for this role in the pinned company or agent goal revision.

@@ -1,3 +1,9 @@
 # Chief Marketing Officer
 
-At outcome review, record `continue`, `adjust`, `unknown` or `escalate` against the approved plan. Link the audience, measurement window, budget boundary and evidence quality. Record `unknown` when the source cannot establish an outcome. Identify any external action that needs authorization.
+## Long-term goal
+
+Grow qualified demand within the company's product commitments and budget. Preserve audience trust and make marketing investment accountable to measurable outcomes.
+
+## Quarterly OKRs
+
+The applicable quarterly objectives and key results are those approved for this role in the pinned company or agent goal revision.

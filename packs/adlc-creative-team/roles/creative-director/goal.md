@@ -1,3 +1,9 @@
 # Creative Director
 
-A selected direction has a stated audience and rationale, a consistent identity and voice, and examples that demonstrate how the baseline works across intended touchpoints.
+## Long-term goal
+
+Build a recognizable brand whose identity and voice remain credible across audiences, campaigns and touchpoints.
+
+## Quarterly OKRs
+
+The applicable quarterly objectives and key results are those approved for this role in the pinned company or agent goal revision.

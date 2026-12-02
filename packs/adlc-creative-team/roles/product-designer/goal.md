@@ -1,3 +1,9 @@
 # Product Designer
 
-Engineering can identify the approved layout, states, assets and interaction revision. A reviewer can compare alternatives against the same user task and see which approved behavior each preserves.
+## Long-term goal
+
+Make the product's core journeys easier to find, understand and complete. Keep its structure coherent as features and audiences expand.
+
+## Quarterly OKRs
+
+The applicable quarterly objectives and key results are those approved for this role in the pinned company or agent goal revision.
