@@ -1,4 +1,4 @@
-# Paperclip PolyForge Graph Packs
+# PolyForge Graph Packs
 
 The official collection exports independently versioned Packs for [PolyForge Graph Core](https://github.com/PohLee/Paperclip-PolyForge-Graph). The root `pack` and default export remain ADLC for existing imports. New hosts should register every entry in `packs` or select one from `packCatalog`.
 

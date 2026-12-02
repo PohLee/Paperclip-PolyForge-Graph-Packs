@@ -5,7 +5,7 @@
 ## 约定
 
 - **执行者**：`agent` = 可由编码 agent 在仓库内完成；`human` = 只能由 owner 操作（账号、授权、付费、实测环境）；`agent+live` = 需要真实 Paperclip 实例。
-- **仓库**：`Packs` = `Paperclip-PolyForge-Graph-Packs`；`Core` = 同级 `Paperclip-PolyForge-Graph`。
+- **仓库**：`Packs` = `PolyForge-Graph-Packs`；`Core` = 同级 `Paperclip-PolyForge-Graph`。
 - **边界**：Backlog 存储和外部集成不进 Core 运行时；Pack 只声明角色、Graph、契约格式、证据格式和判定规则，不写具体模型、不枚举项目的环境 / mock / 执行平台。
 - **版本**：Pack 文档改动升 Pack 版本；Graph schema 或行为改动升 Graph 版本，已有 run 保留旧 pin。改变既有 Graph 的输入或终态时发新版本，不原地修改。
 - **验证**：`node --test`（需要同级 Core 源码）。每个 WP 都要有测试。
