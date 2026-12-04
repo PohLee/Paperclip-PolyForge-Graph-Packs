@@ -57,7 +57,9 @@ const validators=Object.freeze({
   requirements_handoff:validateRequirementsHandoff, competitive_diff:validateCompetitiveDiff, investment_case:validateInvestmentCase,
 });
 const stableJson=value=>JSON.stringify(value,(_key,item)=>item&&typeof item==='object'&&!Array.isArray(item)
-  ?Object.fromEntries(Object.entries(item).sort(([left],[right])=>left.localeCompare(right))):item);
+  ?Object.fromEntries(Object.keys(item).sort().map(key=>[key,item[key]])):item);
+// Two missing identities must never count as the same project.
+const sameProject=(left,right)=>typeof left?.projectId==='string'&&left.projectId.trim()!==''&&left.projectId===right?.projectId;
 
 function latestPayload(run,nodeId,kind) {
   return run.nodeStates[nodeId]?.status === 'completed'
@@ -170,28 +172,37 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
     assertCurrentPull(run, snapshot);
     return snapshot;
   }
-  async function validateTechnicalRoute(run, nodeId, outcome, actor, evidence = []) {
-    const acceptsImplementation = nodeId === 'implementation-gate' && outcome === 'accept';
-    const passesReview = (nodeId === 'review-route' && outcome === 'pass') || (nodeId === 'g5' && outcome === 'accept');
-    if ((acceptsImplementation && blocksAcceptance(run.nodeStates['independent-implementation-review'])) ||
-        (passesReview && ['security-review', 'review-head'].some(id => blocksAcceptance(run.nodeStates[id])))) {
+  function checkGuardrailRoute(run, nodeId, outcome) {
+    const guarded = {
+      'implementation-gate:accept': ['independent-implementation-review'],
+      'review-route:pass': ['security-review', 'review-head'],
+      'g5:accept': ['security-review', 'review-head'],
+      // verification@0.1.7 records its security review on this node.
+      'acceptance-gate:accept': ['security']
+    }[nodeId + ':' + outcome] ?? [];
+    if (guarded.some(id => blocksAcceptance(run.nodeStates[id]))) {
       throw new Error('Resolve the recorded engineering guardrail violation before acceptance.');
     }
-    if (!technicalRun(run)) return;
+  }
+  function checkSnapshotRoute(run, nodeId, outcome, actor) {
     const read = (node, kind) => latestPayload(run, node, kind);
     const equal = (actual, expected) => {
       if (actual !== expected) throw new Error('Decision route must match validated technical evidence');
     };
-    if (outcome === 'human') return;
+    const required = (node, kind) => {
+      const payload = read(node, kind);
+      if (!payload) throw new Error(`Decision route requires the current ${kind}`);
+      return payload;
+    };
     switch (nodeId) {
       case 'prd-route': equal(outcome, read('review-prd', 'prd_technical_review')?.outcome); break;
       case 'clarification':
       case 'amendment': equal(outcome, read(nodeId + '-request', 'return_request')?.resolution); break;
-      case 'spike-route': equal(outcome, read('inspect-spike', 'spike_plan')?.required ? 'required' : 'skip'); break;
+      case 'spike-route': equal(outcome, required('inspect-spike', 'spike_plan').required ? 'required' : 'skip'); break;
       case 'spike-result': equal(outcome, read('run-spike', 'spike_conclusion')?.outcome); break;
       case 'ticket-route': {
-        const ledger = read('build-tickets', 'completion_ledger');
-        const ready = ledger && ['notDone', 'blocked', 'unverified', 'skipped'].every(group => !ledger[group].length);
+        const ledger = required('build-tickets', 'completion_ledger');
+        const ready = ['notDone', 'blocked', 'unverified', 'skipped'].every(group => !ledger[group].length);
         equal(outcome, ready ? 'integrate' : 'amend');
         break;
       }
@@ -201,26 +212,16 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
         const report = read('review-head', 'pr_reviews');
         if (!report || report.headSha !== run.input.pr_head.headSha) throw new Error('Missing current PR review');
         if (outcome === 'pass' && !reviewPasses(report)) throw new Error('Blocking reviews must pass');
-        const limit = run.graph.nodes.find(node => node.id === nodeId).maxReworks;
-        if (independentReview(run) && outcome === 'escalate' && (run.nodeStates[nodeId].reworkCount ?? 0) < limit) {
-          throw new Error('Review escalation requires eight rounds');
-        }
-        if (outcome === 'rework' && run.nodeStates[nodeId].reworkCount >= limit) throw new Error('Escalate after ' + (limit + 1) + ' review rounds');
         break;
       }
-      case 'acceptance-gate':
-      case 'verification-exception':
-        checkQaRoute(run, nodeId, outcome, actor, evidence, latestPayload);
-        break;
       case 'egm-route':
         if (outcome === 'pass') equal(read('comprehension-review', 'implementation_egm')?.passed, true);
-        if (outcome === 'rework' && run.nodeStates[nodeId].reworkCount >= 2) throw new Error('Escalate nonconvergent implementation EGM');
         break;
       case 'authorize-tech-debt':
         if (actor.kind !== 'agent' || !actor.roles.includes('cto')) throw new Error('Architecture authorization requires the CTO');
         break;
       case 'retro-route': {
-        const corrections = read('write-retro-report', 'retro_report')?.corrections ?? [];
+        const corrections = required('write-retro-report', 'retro_report').corrections;
         equal(outcome, corrections.some(item => item.scope !== 'ordinary') ? 'owner' :
           corrections.length ? 'correct' : 'close');
         break;
@@ -235,13 +236,38 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
       case 'g4':
         if (outcome === 'accept' && (actor.kind !== 'agent' || !actor.roles.includes('cto'))) throw new Error('G4 requires the CTO');
         break;
-      case 'g5':
-        if (automatedMerge(run) && outcome === 'hold' &&
-          !(actor.kind === 'human' && actor.roles.includes('human-owner'))) {
-          throw new Error('Refer G5 to the human owner');
+      case 'g5': {
+        const humanOwner = actor.kind === 'human' && actor.roles.includes('human-owner');
+        if (automatedMerge(run) && outcome === 'hold' && !humanOwner) throw new Error('Refer G5 to the human owner');
+        if (!automatedMerge(run) && outcome === 'accept' && !humanOwner) throw new Error('G5 requires a human owner');
+        break;
+      }
+    }
+  }
+  async function validateTechnicalRoute(run, nodeId, outcome, actor, evidence = []) {
+    checkGuardrailRoute(run, nodeId, outcome);
+    if (!technicalRun(run)) return;
+    if (outcome === 'human') return;
+    checkSnapshotRoute(run, nodeId, outcome, actor);
+    const read = (node, kind) => latestPayload(run, node, kind);
+    switch (nodeId) {
+      case 'review-route': {
+        const limit = run.graph.nodes.find(node => node.id === nodeId).maxReworks;
+        if (independentReview(run) && outcome === 'escalate' && (run.nodeStates[nodeId].reworkCount ?? 0) < limit) {
+          throw new Error('Review escalation requires eight rounds');
         }
+        if (outcome === 'rework' && run.nodeStates[nodeId].reworkCount >= limit) throw new Error('Escalate after ' + (limit + 1) + ' review rounds');
+        break;
+      }
+      case 'acceptance-gate':
+      case 'verification-exception':
+        checkQaRoute(run, nodeId, outcome, actor, evidence, latestPayload);
+        break;
+      case 'egm-route':
+        if (outcome === 'rework' && run.nodeStates[nodeId].reworkCount >= 2) throw new Error('Escalate nonconvergent implementation EGM');
+        break;
+      case 'g5':
         if (outcome === 'accept') {
-          if (!automatedMerge(run) && (actor.kind !== 'human' || !actor.roles.includes('human-owner'))) throw new Error('G5 requires a human owner');
           if (automatedMerge(run)) {
             const verification = read('verify-head', 'verification_manifest');
             checkQaApprovalSubjects(run, nodeId, evidence, verification);
@@ -429,7 +455,7 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
         row.pullNumber === request.pullNumber && row.decisionId === request.decisionId &&
         row.headSha === request.headSha && row.manifestId === request.manifest?.id &&
         row.revisionId === request.manifest?.revisionId);
-      if (!receipt || source.input.projectId !== run.input.projectId ||
+      if (!receipt || !sameProject(source.input, run.input) ||
         !samePins(source.input.contract_pins, pins) ||
         stableJson(payloads.implementation_merge_observation.receipt) !== stableJson(receipt)) {
         throw new Error('Observed Core merge receipt required');
@@ -478,7 +504,7 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
           const design = node && currentNodePayload(source, 'design-interaction', 'interaction_design', 'creativeArtifacts');
           if (!design || source.packId !== 'creative-team' || source.graph.id !== 'pre-g2-interaction' ||
             source.status !== 'completed' || node.status !== 'completed' ||
-            source.input.projectId !== run.input.projectId || source.input.paperclipCompanyId !== run.input.paperclipCompanyId ||
+            !sameProject(source.input, run.input) || source.input.paperclipCompanyId !== run.input.paperclipCompanyId ||
             design.version !== interaction.revisionId ||
             createHash('sha256').update(typeof design.interactionDocument === 'string'
               ? design.interactionDocument : stableJson(design)).digest('hex') !== interaction.digest) {
@@ -520,7 +546,6 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
       addIssue('decision-snapshot-missing','decisions','Recovery validation requires the exact decision-record snapshot.','Load the run decision records and pass them unchanged to validateRun.');
       return {valid:false,issues,validatedSubjectRefs};
     }
-    const currentPayloads=new Map();
     for(const node of run.graph.nodes) {
       const state=run.nodeStates[node.id];
       if(!state) {
@@ -553,7 +578,7 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
           if (leadImplementation(run) && run.graph.version === '0.1.11' && kind === 'implementation_pr') checkLeadHandoff(payload, attempt.actor.id);
           if (run.graph.id === 'verification' && pinnedTechnicalRun(run)) checkVerificationEvidence(run, kind, payload, latestPayload);
           if (kind === 'retro_report' && retrospective(run)) checkRetroPrinciples(run, payload);
-          validatedSubjectRefs.push({id:payload.id ?? payload.artifactId,version:payload.version,kind}); currentPayloads.set(`${node.id}:${kind}`,payload);
+          validatedSubjectRefs.push({id:payload.id ?? payload.artifactId,version:payload.version,kind});
         }
         catch(error) { addIssue('artifact-schema-invalid',`nodeStates.${node.id}.attempts.current.output.adlcProductMethods.${kind}`,
           `${payload.id ?? payload.artifactId}@${payload.version}: ${error.message ?? error}`,
@@ -585,14 +610,27 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
               ['acceptance-gate', 'g5'].includes(node.id)) {
             checkQaApprovalSubjects(run, node.id, matching[0].evidence, latestPayload(run, 'verify-head', 'verification_manifest'));
           }
-          if (councilGraph(run) && ['product-council-route','requirements-gate'].includes(node.id)) await validateDecisionRoute(run,node.id,state.outcome,{ recovery: true });
-          if(node.id==='experiment-gate'&&state.outcome!=='human') validateExperimentRoute(currentPayloads.get('assess-probe:experiment_record')??null,state.outcome);
-          if(node.id==='watch-route'&&state.outcome!=='human') validateCompetitiveRoute(currentPayloads.get('compare-snapshots:competitive_diff')??null,state.outcome);
+          if (state.status === 'completed') {
+            checkGuardrailRoute(run, node.id, state.outcome);
+            if (technicalRun(run) && !['human', 'rework'].includes(state.outcome)) {
+              checkSnapshotRoute(run, node.id, state.outcome, matching[0].actor);
+            }
+          }
+          await validateDecisionRoute(run,node.id,state.outcome,{ recovery: true });
         }
         catch(error) { addIssue('decision-route-invalid',`decisions.${decisionId}.outcome`,String(error.message??error),'Rerun the source task or select a route supported by its current validated evidence.'); }
       }
     }
     return {valid:issues.length===0,issues,validatedSubjectRefs};
+  }
+  function withImplementationRisk(run, nodeId, outcome, evidence) {
+    if (!automatedMerge(run) || nodeId !== 'g5' || outcome !== 'accept') return evidence;
+    const { modelRisk } = latestPayload(run, 'prepare-g5', 'merge_context');
+    const pr = run.input.pr_head;
+    return [...(evidence ?? []).filter(item => item.kind !== 'implementation-risk'), {
+      kind: 'implementation-risk', riskLevel: modelRisk,
+      subjectRefs: [{ artifactId: `pr:${pr.repository}#${pr.pullNumber}`, version: pr.headSha }]
+    }];
   }
   return Object.freeze({
     validateArtifact,
@@ -613,7 +651,7 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
         if (args.graphId === 'implementation') {
           const receipt = args.input.contract_merge_receipt;
           const committed = (await engine.getAudit()).some(event => event.kind === 'contract.merged' &&
-            event.projectId === args.input.projectId && event.section === receipt.section &&
+            sameProject(event, args.input) && event.section === receipt.section &&
             event.contractId === receipt.contractId && event.mergeCommitSha === receipt.mergeCommitSha &&
             event.supersedes === receipt.supersedes);
           if (!committed) throw new Error('Implementation requires a recorded technical contract merge event');
@@ -632,7 +670,7 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
         const current = source && latestPayload(source, 'prioritize-tech-debt', 'architecture_authorization');
         const decisions = source ? await engine.listDecisions({ runId: source.id }) : [];
         const decision = decisions.find(row => row.id === authorized.decisionId);
-        if (source?.packId !== 'adlc' || !improvement(source) || source.input.projectId !== args.input.projectId ||
+        if (source?.packId !== 'adlc' || !improvement(source) || !sameProject(source.input, args.input) ||
           !current || !decision || decision.status !== 'decided' || decision.outcome !== 'accept' ||
           decision.actor?.kind !== 'agent' || !decision.actor.roles.includes('cto') ||
           source.nodeStates['authorize-tech-debt']?.attempts.at(-1)?.decisionId !== decision.id ||
@@ -685,14 +723,7 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
       await validateDecisionRoute(run,nodeId,outcome);
       await validateTechnicalRoute(run,nodeId,outcome,actor,rest.evidence);
       const expectedRunDigest=snapshotDigest(run);
-      if (automatedMerge(run) && nodeId === 'g5' && outcome === 'accept') {
-        const { modelRisk } = latestPayload(run, 'prepare-g5', 'merge_context');
-        const pr = run.input.pr_head;
-        rest.evidence = [...rest.evidence.filter(item => item.kind !== 'implementation-risk'), {
-          kind: 'implementation-risk', riskLevel: modelRisk,
-          subjectRefs: [{ artifactId: `pr:${pr.repository}#${pr.pullNumber}`, version: pr.headSha }]
-        }];
-      }
+      rest.evidence = withImplementationRisk(run, nodeId, outcome, rest.evidence);
       return engine.decideNode({runId,nodeId,actor,outcome,...rest,expectedRunDigest});
     },
     async resolveHumanGate({runId,nodeId,actor,outcome,...rest}) {
@@ -701,6 +732,7 @@ export function createAdlcHostApi({engine,resolveActor,runValidationDigest,servi
       actor=await trustedActor(actor,{operation:'resolveHumanGate',run,nodeId,outcome});
       await validateDecisionRoute(run,nodeId,outcome);
       await validateTechnicalRoute(run,nodeId,outcome,actor,rest.evidence);
+      rest.evidence = withImplementationRisk(run, nodeId, outcome, rest.evidence);
       const expectedRunDigest=snapshotDigest(run);
       return engine.resolveHumanGate({runId,nodeId,actor,outcome,...rest,expectedRunDigest});
     },

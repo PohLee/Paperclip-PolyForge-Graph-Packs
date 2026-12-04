@@ -246,12 +246,21 @@ test('G03 wrapper completes real three-, four-, and five-image sets with one can
 });
 
 test('Creative host starts both ADLC handoff graphs', async t => {
-  const { api, dispose } = await hostFixture();
+  const { api, engine, dispose } = await hostFixture();
   t.after(dispose);
   const ref = { id: 'fixture', version: '1' };
   for (const graphId of ['pre-g2-interaction', 'g3-visual-contract']) {
     const result = await api.startRun({ packId: pack.id, packVersion: pack.version, graphId, graphVersion: '0.1.0', mode: 'manual',
       input: { draft_product_intent: ref, approved_product_contract: ref, design_baseline: ref } });
     assert.equal(result.graph.id, graphId);
+    if (graphId !== 'pre-g2-interaction') continue;
+    const payload = { id: 'interaction', version: '1', intentRef: ref, states: ['loading'], scenarioRefs: [ref],
+      suppliedDesigns: [{ designRef: ref, use: 'reference' }] };
+    await api.submitNode({ runId: result.id, nodeId: 'design-interaction', actor: { id: 'designer', kind: 'agent', roles: ['interaction-designer'], executionId: 'design' },
+      artifacts: [payloadArtifact('interaction_design', payload)], payloads: { interaction_design: payload } });
+    const recovery = await api.validateRun({ run: await engine.getRun(result.id), decisions: [] });
+    assert.deepEqual(recovery.issues, []);
   }
+  await assert.rejects(api.startRun({ packId: pack.id, packVersion: '0.0.1', graphId: 'pre-g2-interaction', mode: 'manual', input: {} }),
+    /requested pack version/);
 });

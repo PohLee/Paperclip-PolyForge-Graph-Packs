@@ -273,7 +273,7 @@ async function readyG3(project, systemScope = 'out-of-system', options = {}) {
     productContractRef: ref, interactionRef: ref, designBaselineRef: ref, tokens: [], components: [], assets: [{ ...ref, digest: 'a'.repeat(64) }],
     deliverables: [{ key: 'design.json', digest: 'a'.repeat(64) }] };
   const audit = { id: 'audit', version: '1', manifestRef: manifest, manifestDigest: canonicalDigest(manifest),
-    behaviorChanged: auditChanged, findings: [] };
+    behaviorChanged: auditChanged, findings: [], ...options.auditExtra };
   const manifestSubject = { artifactId: manifest.id, version: manifest.version };
   const api = createCreativeHostApi({ engine, runValidationDigest, resolveActor: ({ claimedActor }) => claimedActor,
     services: { getProjectConfig: async () => project,
@@ -650,4 +650,63 @@ test('Creative candidate payload follows the latest self-review revision', async
   const revised = await engine.getRun(runId);
   assert.equal(creativePayload(revised, { ...revisedArtifact, version: '1' }), null);
   assert.equal(creativePayload(revised, revisedArtifact).version, '2');
+});
+
+test('recovery rejects a G3 approval from an actor who could not have made it', async () => {
+  const { api, engine, runId, nodeId, audit } = await readyG3({ automationMode: 'assisted' }, 'in-system');
+  await api.decideNode({ runId, nodeId, actor: owner, outcome: 'approve', reason: 'Accept visual scope' });
+  const run = await engine.getRun(runId);
+  for (const id of ['prepare-visual-manifest', 'design-audit']) run.nodeStates[id].output = run.nodeStates[id].attempts.at(-1).output;
+  const decisions = await engine.listDecisions({ runId });
+  assert.deepEqual((await api.validateRun({ run, decisions })).issues, []);
+  const forged = decisions.map(row => ({ ...row, actor: agent }));
+  assert.ok((await api.validateRun({ run, decisions: forged })).issues.some(issue => /human owner/.test(issue.message)));
+  assert.equal(canAgentApproveVisual({ id: 'visual', version: '1', systemScope: 'in-system', behaviorChanged: false },
+    { ...audit, manifestRef: { id: 'visual', version: '1' }, unverified: true }), false);
+});
+
+test('an owner resolving an escalated G5 records the assessed implementation risk', async () => {
+  const { api, runId, manifest, pr_head } = await readyVerification('0.1.9', false, 'assisted');
+  const escalated = await api.decideNode({ runId, nodeId: 'g5', actor: agent, outcome: 'human', reason: 'Owner review' });
+  const { decision } = await api.resolveHumanGate({ runId, nodeId: 'g5', actor: owner, outcome: 'accept', reason: 'Merge',
+    expectedDecisionId: escalated.decision.id,
+    evidence: [{ kind: 'merge_evidence', subjectRefs: [manifest, pr_head].map(({ id, version }) => ({ artifactId: id, version })) }] });
+  assert.equal(decision.evidence.find(item => item.kind === 'implementation-risk').riskLevel, 'low');
+});
+
+// completePrelude seeds attempts only; recovery also reads the matching node output.
+async function seededSnapshot(engine, runId) {
+  const run = await engine.getRun(runId);
+  for (const id of ['prepare-visual-manifest', 'design-audit']) run.nodeStates[id].output = run.nodeStates[id].attempts.at(-1).output;
+  return { run, decisions: await engine.listDecisions({ runId }) };
+}
+
+test('publication recovery needs the completed G3 gate and its ledger approval', async () => {
+  const fixture = await readyG3({ automationMode: 'assisted' }, 'in-system');
+  const { api, engine, runId, nodeId } = fixture;
+  const { decision } = await api.decideNode({ runId, nodeId, actor: owner, outcome: 'approve', reason: 'Approve' });
+  await designRequest(fixture, decision.id).submit();
+  const { run, decisions } = await seededSnapshot(engine, runId);
+  assert.deepEqual((await api.validateRun({ run, decisions })).issues, []);
+  const invalid = async snapshot => (await api.validateRun(snapshot)).issues.some(issue => issue.code === 'design-publication-invalid');
+  assert.equal(await invalid({ run, decisions: [] }), true);
+  const pending = structuredClone(run);
+  pending.nodeStates.g3.status = 'pending';
+  assert.equal(await invalid({ run: pending, decisions }), true);
+});
+
+test('agent G3 approval needs a cited and fully verified audit, live and on recovery', async () => {
+  const director = { ...agent, roles: ['design-director'] };
+  for (const unverified of [true, ['keyboard path']]) {
+    const blocked = await readyG3({ automationMode: 'assisted' }, 'in-system', { auditExtra: { unverified } });
+    await assert.rejects(blocked.api.decideNode({ runId: blocked.runId, nodeId: 'g3', actor: director, outcome: 'approve', reason: 'Approve' }), /human owner/);
+  }
+  const options = {};
+  const { api, engine, runId, nodeId, audit } = await readyG3({ automationMode: 'assisted' }, 'in-system', options);
+  await api.decideNode({ runId, nodeId, actor: director, outcome: 'approve', reason: 'Approve' });
+  const { run, decisions } = await seededSnapshot(engine, runId);
+  assert.deepEqual((await api.validateRun({ run, decisions })).issues, []);
+  const uncited = decisions.map(row => ({ ...row, evidence: row.evidence.map(item => item.kind === 'visual_audit'
+    ? { ...item, subjectRefs: item.subjectRefs.filter(ref => ref.artifactId !== audit.id) } : item) }));
+  assert.ok((await api.validateRun({ run, decisions: uncited })).issues.some(issue => /citing the current visual audit/.test(issue.message)));
 });

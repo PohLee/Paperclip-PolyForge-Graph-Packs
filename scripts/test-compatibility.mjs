@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { resolve, relative, sep } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { packCatalog } from '../index.mjs';
 
+const packageRoot = fileURLToPath(new URL('..', import.meta.url));
 const args = Object.fromEntries(process.argv.slice(2).reduce((pairs,part,index,all) => part.startsWith('--') ? [...pairs,[part.slice(2),all[index+1]]] : pairs, []));
 const root = resolve(args['core-artifact'] ?? '');
 const expected = args['core-digest'], version = args['core-version'];
@@ -23,18 +24,20 @@ try {
   const engine = new core.GraphEngine();
   for (const pack of Object.values(packCatalog)) await engine.registerPack(pack);
   if (args['full-suite'] === 'true') {
-    const suite = spawnSync(process.execPath,['--test','test/*.test.mjs','packs/adlc-creative-team/tests/*.test.mjs','packs/adlc-creative-team/tests/skills/*.test.mjs','packs/adlc-creative-team/tests/source/*.test.mjs'],{
-      cwd:resolve('.'), env:{...process.env,PINNED_CORE_ARTIFACT:root}, encoding:'utf8', maxBuffer:4*1024*1024
+    const suite = spawnSync(process.execPath,['--test','--test-reporter=spec','test/*.test.mjs','packs/adlc-creative-team/tests/*.test.mjs','packs/adlc-creative-team/tests/skills/*.test.mjs','packs/adlc-creative-team/tests/source/*.test.mjs'],{
+      cwd:packageRoot, env:{...process.env,PINNED_CORE_ARTIFACT:root}, encoding:'utf8', maxBuffer:4*1024*1024
     });
     const output = `${suite.stdout ?? ''}${suite.stderr ?? ''}`;
     process.stdout.write(output.split(/\r?\n/).slice(-14).join('\n')+'\n');
-    result.fullSuite = { passed:suite.status===0, tests:Number(output.match(/ℹ tests (\d+)/)?.[1] ?? 0),
+    const tests = Number(output.match(/ℹ tests (\d+)/)?.[1] ?? 0);
+    // Node exits successfully when a glob matches nothing, so an empty run proves nothing.
+    result.fullSuite = { passed:suite.status===0 && tests>0, tests,
       failures:Number(output.match(/ℹ fail (\d+)/)?.[1] ?? -1) };
     if (!result.fullSuite.passed) throw new Error('Pinned Core full Packs suite failed');
   }
   result.passed = true;
 } finally {
-  const dir = resolve('dist','compat-reports'); mkdirSync(dir,{recursive:true});
+  const dir = resolve(packageRoot,'dist','compat-reports'); mkdirSync(dir,{recursive:true});
   const file = resolve(dir,`core-${version}-${actual.slice(7,19)}.json`);
   writeFileSync(file,JSON.stringify(result,null,2)+'\n');
   process.stdout.write(`${file}: ${result.passed ? 'PASS' : 'FAIL'}\n`);

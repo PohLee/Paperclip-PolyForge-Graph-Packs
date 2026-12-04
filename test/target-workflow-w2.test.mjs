@@ -147,3 +147,54 @@ test('visual publication requires bare SHA-256 deliverables', () => {
   assert.equal(canonicalDigest({ z: [{ b: 2, a: 1 }], a: 3 }),
     canonicalDigest({ a: 3, z: [{ a: 1, b: 2 }] }));
 });
+
+test('recovery repeats the G1 human approval rule', async () => {
+  const graph = find(adlc, 'external-intel-rerank', '0.1.0');
+  const nodeStates = {
+    'prepare-admission': completed('admission_plan', { id: 'plan', version: '1', newHighCostEpic: true, writesPlanned: true }),
+    'admission-route': { status: 'completed', outcome: 'write', attempts: [{ decisionId: 'd' }] }
+  };
+  const { issues } = await apiFor(graph, nodeStates).validateRun({ run: { packId: adlc.id, graph, nodeStates, mode: 'autonomous' },
+    decisions: [{ id: 'd', nodeId: 'admission-route', status: 'decided', outcome: 'write' }] });
+  assert.ok(issues.some(issue => issue.code === 'decision-route-invalid' && /G1 human/.test(issue.message)));
+});
+
+test('verification@0.1.7 acceptance blocks a recorded security guardrail violation', async () => {
+  const graph = find(adlc, 'verification', '0.1.7');
+  const record = { kind: 'engineering-guardrails', subjectRefs: [{ artifactId: 'security', version: '1' }],
+    cleanArchitecture: { status: 'violation' }, ddd: { status: 'met' } };
+  const api = apiFor(graph, { security: { status: 'completed', artifacts: [{ id: 'security', version: '1' }], attempts: [{ evidence: [record] }] } });
+  await assert.rejects(api.decideNode({ nodeId: 'acceptance-gate', outcome: 'accept' }), /guardrail violation/);
+});
+
+test('recovery repeats technical route checks against the saved evidence', async () => {
+  const graph = find(adlc, 'technical-design', '0.1.1');
+  const nodeStates = {
+    'review-prd': completed('prd_technical_review', { id: 'review', version: '1', outcome: 'clarify' }),
+    'prd-route': { status: 'completed', outcome: 'ready', attempts: [{ decisionId: 'd' }] }
+  };
+  const { issues } = await apiFor(graph, nodeStates).validateRun({ run: { packId: adlc.id, graph, nodeStates, mode: 'manual', input: {} },
+    decisions: [{ id: 'd', nodeId: 'prd-route', status: 'decided', outcome: 'ready', actor: owner }] });
+  assert.ok(issues.some(issue => issue.code === 'decision-route-invalid' && /validated technical evidence/.test(issue.message)));
+});
+
+test('recovery rejects routes whose source evidence is missing', async () => {
+  for (const [id, version, nodeId, outcome] of [['implementation', '0.1.8', 'spike-route', 'skip'],
+    ['implementation', '0.1.8', 'ticket-route', 'amend'], ['retro-correct', '0.1.0', 'retro-route', 'close']]) {
+    const graph = find(adlc, id, version);
+    const nodeStates = { [nodeId]: { status: 'completed', outcome, attempts: [{ decisionId: 'd' }] } };
+    const { issues } = await apiFor(graph, nodeStates).validateRun({ run: { packId: adlc.id, graph, nodeStates, mode: 'manual', input: {} },
+      decisions: [{ id: 'd', nodeId, status: 'decided', outcome, actor: owner }] });
+    assert.ok(issues.some(issue => issue.code === 'decision-route-invalid' && /requires the current/.test(issue.message)), nodeId);
+  }
+});
+
+test('recovery applies the G5 owner rules to the recorded actor', async () => {
+  for (const [version, outcome, message] of [['0.1.8', 'accept', /requires a human owner/], ['0.1.9', 'hold', /Refer G5/]]) {
+    const graph = find(adlc, 'verification', version);
+    const nodeStates = { g5: { status: 'completed', outcome, attempts: [{ decisionId: 'd' }] } };
+    const { issues } = await apiFor(graph, nodeStates).validateRun({ run: { packId: adlc.id, graph, nodeStates, mode: 'manual', input: {} },
+      decisions: [{ id: 'd', nodeId: 'g5', status: 'decided', outcome, actor: { id: 'cto', kind: 'agent', roles: ['cto-caio'] } }] });
+    assert.ok(issues.some(issue => issue.code === 'decision-route-invalid' && message.test(issue.message)), version);
+  }
+});

@@ -72,7 +72,7 @@ For final artifacts, the wrapper validates schemas and exact links against the r
 
 ### Contracted entries (C01–C02)
 
-The exact child pin is `creative-team@0.3.12 / brand-foundation-contract@1.0.0`. The parent `brand-foundation-composed@1.0.6` calls that child and returns the same `foundation` object. A valid example input is:
+The exact child pin is `creative-team@0.3.13 / brand-foundation-contract@1.0.0`. The parent `brand-foundation-composed@1.0.7` calls that child and returns the same `foundation` object. A valid example input is:
 
 ```json
 {
