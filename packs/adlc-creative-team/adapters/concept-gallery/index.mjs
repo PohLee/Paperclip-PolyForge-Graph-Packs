@@ -106,6 +106,7 @@ function verifyPng(bytes, width, height) {
       if (bytes[offset + 18] !== 0 || bytes[offset + 19] !== 0 || bytes[offset + 20] !== 0) throw new TypeError('PNG compression, filter, or interlace mode is unsupported');
       sawHeader = true;
     }
+    if (['acTL', 'fcTL', 'fdAT'].includes(type)) throw new TypeError('animated PNG is not a static image');
     if (type === 'PLTE') sawPalette = true;
     if (type === 'IDAT') {
       if (endedIdat) throw new TypeError('PNG IDAT chunks must be contiguous');
@@ -145,6 +146,15 @@ function crc32(bytes) {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
+function isAnimatedWebp(bytes) {
+  for (let offset = 12; offset + 8 <= bytes.length;) {
+    const type = bytes.toString('ascii', offset, offset + 4), length = bytes.readUInt32LE(offset + 4);
+    if (type === 'ANIM' || type === 'ANMF' || (type === 'VP8X' && offset + 8 < bytes.length && (bytes[offset + 8] & 0x02))) return true;
+    offset += 8 + length + (length % 2);
+  }
+  return false;
+}
+
 function dimensions(bytes, mimeType) {
   if (mimeType === 'image/png' && bytes.length >= 24) return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
   if (mimeType === 'image/webp' && bytes.length >= 30) {
@@ -177,6 +187,7 @@ export async function inspectStaticImage(filePath) {
   if (mimeType === 'image/png') verifyPng(bytes, size.width, size.height);
   if (mimeType === 'image/jpeg' && !(bytes[bytes.length - 2] === 0xff && bytes[bytes.length - 1] === 0xd9)) throw new TypeError('JPEG image is missing its end marker');
   if (mimeType === 'image/webp' && bytes.readUInt32LE(4) + 8 !== bytes.length) throw new TypeError('WebP RIFF length does not match file size');
+  if (mimeType === 'image/webp' && isAnimatedWebp(bytes)) throw new TypeError('animated WebP is not a static image');
   return { bytes, mimeType, ...size, digest: createHash('sha256').update(bytes).digest('hex'), verification: mimeType === 'image/png' ? 'decoded' : 'structural' };
 }
 

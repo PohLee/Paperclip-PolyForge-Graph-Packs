@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { packVersion } from './version.mjs';
 import { roleCatalog, roleSkills } from './roles/catalog.mjs';
 import { skillCatalog } from './skills/catalog.mjs';
 import { graphs, productDesignGraphs, adlcHandoffGraphs } from './graphs/catalog.mjs';
@@ -109,7 +110,7 @@ export function resolveOrganization(activePacks=[]) {
 }
 
 export const pack = Object.freeze({
-  id:'creative-team',version:'0.3.12',schemaVersion:1,
+  id:'creative-team',version:packVersion,schemaVersion:1,
   compatibility:{coreRange:'>=0.8.9 <0.9.0',contracts:{graph:1,decision:1,evidence:1},requiredCapabilities:{'workflow-composition':'^1.0.0'}},
   graphStartRoles:{
     ...Object.fromEntries([...graphs, ...productDesignGraphs, ...brandGraphs].map(graph => [graph.id, ['head-of-design', 'human-owner']])),
@@ -117,7 +118,7 @@ export const pack = Object.freeze({
   organization,graphs:allGraphs,roles,skills,decisionRules,policyDocuments,policyDocumentDigests,methodReferences,brandMethods,runtimeRequirements,
   policies:{decisionTraceRequired:false,artifactValidation:'host-callable-pack-validator',review:{independentExecutionRequired:true},
     conceptSprint:{minCount:3,maxCount:5,completionRequiresRealImages:true,oneGallery:true}},
-  release:{digest:'sha256:cf01593dbf643c0eb845d525b0721ea1162ee3da1d26da393b3afb6cfc458a9d',builtAt:'2026-12-02T00:00:00.000Z',status:'candidate'},
+  release:{digest:'sha256:7c96d790fc464af1be68159010cfac5680e6514a8284851f0cf41a06f2b0aa66',builtAt:'2026-12-04T00:00:00.000Z',status:'candidate'},
 });
 
 export function loadPack() { return pack; }

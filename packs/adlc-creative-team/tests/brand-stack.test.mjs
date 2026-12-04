@@ -165,5 +165,8 @@ test('brand asset adoption requires human owner and current reviewed asset bytes
     await writeFile(join(root,'assets','master.svg'),original);
     await submit('publish-adopted-baseline','brand_baseline',adopted);
     assert.equal((await engine.getRun(run.id)).nodeStates['publish-adopted-baseline'].status,'completed');
+    const decisions=(await engine.listDecisions({runId:run.id})).map(row=>({...row,actor:actor('head-of-design','designer')}));
+    const recovery=await api.validateRun({run:await engine.getRun(run.id),decisions});
+    assert.ok(recovery.issues.some(issue=>/authenticated human owner/.test(issue.message)));
   } finally { await rm(root,{recursive:true,force:true}); }
 });

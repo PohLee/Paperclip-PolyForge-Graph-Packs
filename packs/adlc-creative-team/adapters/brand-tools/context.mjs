@@ -10,9 +10,10 @@ export function buildBrandContextSnapshot({ projectId, facts, decisionRefs = [] 
     if (existing && existing.version === fact.version) throw new Error(`Conflicting current facts for ${fact.field}@${fact.version}`);
     if (!existing || Number(fact.sequence ?? 0) > Number(existing.sequence ?? 0)) current.set(fact.field, fact);
   }
-  const approved = new Set(decisionRefs.filter(isRef).map(ref => `${ref.id ?? ref.artifactId}@${ref.version}`));
+  const refKey = ref => JSON.stringify([ref.id ?? ref.artifactId, ref.version]);
+  const approved = new Set(decisionRefs.filter(isRef).map(refKey));
   const fields = Object.fromEntries([...current].map(([field, fact]) => {
-    const decisionKey = fact.decisionRef && `${fact.decisionRef.id ?? fact.decisionRef.artifactId}@${fact.decisionRef.version}`;
+    const decisionKey = fact.decisionRef && refKey(fact.decisionRef);
     const confirmed = fact.status === 'approved' && decisionKey && approved.has(decisionKey);
     return [field, { value:fact.value, status:confirmed ? 'approved' : 'unconfirmed', sourceRef:fact.sourceRef, decisionRef:confirmed ? fact.decisionRef : null }];
   }));

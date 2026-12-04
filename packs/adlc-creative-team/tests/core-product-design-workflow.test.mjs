@@ -91,7 +91,9 @@ test('G10 completes through the wrapper and rejects a stale research link',async
     if(['design-norms-review','requirement-fit-review','blind-direction-evaluation'].includes(node.id)) return {id:node.id==='design-norms-review'?'norms':node.id==='requirement-fit-review'?'fit':'blind',version:'1',directionRefs:directions,criteria:['fit'],disposition:'complete',findings:[],reviewerExecutionId:`exec-${node.role}`,subjectAuthorExecutionIds:['exec-product-designer']};
     return {id:'direction',version:'1',researchRef:ref('research'),selectedDirectionRefs:directions,reviewRefs:reviews,decisionRef:ref(decision?.id,decision?.at)};
   };
-  assert.equal((await complete(run,engine,api,payloadFor,node=>node.id==='promote-directions'?'both':'')).status,'completed');
+  const finished=await complete(run,engine,api,payloadFor,node=>node.id==='promote-directions'?'both':'');
+  assert.equal(finished.status,'completed');
+  assert.deepEqual((await api.validateRun({run:finished,decisions:await engine.listDecisions({runId:run.id})})).issues,[]);
   const bad=await api.startRun({packId:pack.id,packVersion:pack.version,graphId:'product-design-discovery',mode:'manual',actor:owner('design-director'),input:{creative_brief:brief,requirementsRef:ref('requirements')}});
   const research=(await engine.getReadyNodes(bad.id))[0]; await submit(api,bad,research,{id:'research',version:'1',briefRef:brief,sources:['source'],needs:['need'],constraints:[],unknowns:[]});
   const wire=(await engine.getReadyNodes(bad.id)).find(node=>node.id==='wireframe-a');

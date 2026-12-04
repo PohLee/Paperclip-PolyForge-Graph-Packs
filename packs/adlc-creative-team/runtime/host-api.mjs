@@ -10,6 +10,7 @@ import { renderGalleryHtml, validateConceptSet, validateSelection, validateStati
 import { assertCreativeArtifact, validateCreativeArtifact } from '../contracts/validate.mjs';
 import { validateContractPins } from '../contracts/contract-pins.mjs';
 import { createArtifactLineage } from './artifact-lineage.mjs';
+import { packVersion } from '../version.mjs';
 import { currentAttemptPayload } from './current-candidate.mjs';
 
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
@@ -42,9 +43,14 @@ function getGraph(packId,graphId,version) {
       .find(g=>g.id===graphId&&(!version||g.version===version))
     : undefined;
 }
+// An audit records what it could not check. Anything recorded there needs the owner.
+function hasUnverifiedEvidence(audit) {
+  const value = audit?.unverified;
+  return Array.isArray(value) ? value.length > 0 : Boolean(value);
+}
 export function canAgentApproveVisual(manifest, audit) {
   return Boolean(manifest?.systemScope==='in-system' && manifest.behaviorChanged===false && audit?.behaviorChanged===false &&
-    sameRef(audit.manifestRef,manifest) && Array.isArray(audit.findings) &&
+    sameRef(audit.manifestRef,manifest) && !hasUnverifiedEvidence(audit) && Array.isArray(audit.findings) &&
     audit.findings.every(finding=>['P2','P3','nit'].includes(finding?.severity)));
 }
 function requestedCount(run) { return run.input.creative_brief?.requestedCount??run.input.requestedCount; }
@@ -108,6 +114,122 @@ function checkPublicationDecision(run, kind, payload, decisions, { node: decisio
   if (kind === 'ui_design_selection' && !sameRef(payload.selectedCandidateRef, selectedFinalist(run, row.artifacts))) {
     throw new Error('Published UI finalist differs from the selected decision artifact');
   }
+}
+
+function checkG3Authority(run, actor, outcome) {
+  if (actor?.kind === 'human' && actor.roles?.includes('human-owner')) return;
+  const manifest = latestPayload(run, 'prepare-visual-manifest', 'visual_manifest');
+  const audit = latestPayload(run, 'design-audit', 'visual_audit');
+  if (!automatedVisual(run.graph) || !['assisted', 'autonomous'].includes(run.mode) || actor?.kind !== 'agent' ||
+      !actor.roles?.includes('design-director') || outcome !== 'approve' || !canAgentApproveVisual(manifest, audit)) {
+    throw new Error('G3 requires an authenticated human owner for this manifest');
+  }
+}
+
+// The host appends approved_visual_audit itself, so it cannot stand in for a citation.
+function checkAuditCitation(run, evidence) {
+  const audit = latestPayload(run, 'design-audit', 'visual_audit');
+  if (!evidence?.some(item => item.kind !== 'approved_visual_audit' && item.subjectRefs?.some(ref => sameRef(ref, audit)))) {
+    throw new Error('Agent G3 approval requires evidence citing the current visual audit');
+  }
+}
+
+function checkAdoptionAuthority(actor) {
+  if (actor?.kind !== 'human' || !actor.roles?.includes('human-owner')) {
+    throw new Error('Formal brand asset adoption requires an authenticated human owner');
+  }
+}
+
+function checkDesignPublication(run, request, decisions) {
+  if (pinnedVisual(run.graph) && stableJson(request.contract_pins) !== stableJson(run.input.contract_pins)) {
+    throw new Error('Design publication contract_pins must match the run input exactly');
+  }
+  const lineage = createArtifactLineage(run);
+  const manifest = lineage.current({ id: request.manifest.id, version: request.manifest.revisionId },
+    designPublication.candidateNodeId, designPublication.candidateKind, 'Publication must cite the current visual manifest');
+  const audit = lineage.current({ id: request.audit.id, version: request.audit.revisionId },
+    designPublication.auditNodeId, designPublication.auditKind, 'Publication must cite the current visual audit');
+  const gate = run.nodeStates[designPublication.gateNodeId];
+  const approval = gate?.attempts?.at(-1);
+  if (gate?.status !== 'completed' || (decisions && decisions.filter(row => row.id === approval?.decisionId && row.runId === run.id &&
+      row.nodeId === designPublication.gateNodeId && row.status === 'decided' && row.outcome === 'approve').length !== 1)) {
+    throw new Error('Publication must bind the current G3 approval and approved audit');
+  }
+  const audited = approval?.evidence?.findLast(item => item.kind === 'approved_visual_audit');
+  if (request.runId !== run.id || gate.outcome !== 'approve' || request.decisionId !== approval?.decisionId ||
+      !sameRef(audit.manifestRef, manifest) || audit.manifestDigest !== digest(stableJson(manifest)) ||
+      !sameRef(audited?.subjectRefs?.[0], audit) ||
+      audited.digest !== digest(stableJson(audit))) throw new Error('Publication must bind the current G3 approval and approved audit');
+}
+
+// Identity pins, in inputs or outputs, that submission accepts without a record lookup.
+// Recovery must not demand an artifact kind that the workflow never asked for.
+const opaquePinKeys = {
+  'pre-g2-interaction': ['intentRef', 'scenarioRefs', 'designRef'],
+  'g3-visual-contract': ['productContractRef', 'interactionRef', 'designBaselineRef'],
+};
+function isOpaquePin(run, ref, key, pathName) {
+  if (!isRef(ref) || ref.kind || ref.digest) return false;
+  if (key === 'briefRef' && sameRef(ref, run.input.creative_brief)) return true;
+  if (run.graph.id === 'product-design-discovery') return key === 'requirementsRef' && pathName === 'input.requirementsRef';
+  return Boolean(opaquePinKeys[run.graph.id]?.includes(key));
+}
+
+// Upstream references that must resolve to the current revision of the named kind.
+const upstreamLinkKinds = {
+  brand_architecture_map:{contextRef:'brand_context_snapshot'},
+  brand_strategy:{evidenceRef:'brand_evidence_ledger'},
+  brand_territories:{strategyRef:'brand_strategy'},
+  brand_identity_system:{strategyRef:'brand_strategy',territoryRef:'brand_territories'},
+  brand_voice_system:{strategyRef:'brand_strategy'},
+  brand_foundation_review:{strategyRef:'brand_strategy',identityRef:'brand_identity_system',voiceRef:'brand_voice_system'},
+  brand_name_candidates:{architectureRef:'brand_architecture_map'},
+  brand_name_screening:{candidateRef:'brand_name_candidates'},
+  brand_naming_review:{candidateRef:'brand_name_candidates',screeningRef:'brand_name_screening'},
+  logo_design_brief:{brandBaselineRef:'brand_baseline'},
+  logo_concept_plan:{briefRef:'logo_design_brief'},
+  logo_candidate_set:{briefRef:'logo_design_brief'},
+  logo_file_audit:{candidateSetRef:'logo_candidate_set'},
+  logo_concept_review:{candidateSetRef:'logo_candidate_set',fileAuditRef:'logo_file_audit'},
+  identity_kit_context:{brandBaselineRef:'brand_baseline',candidateSetRef:'logo_candidate_set',selectionRef:'logo_concept_selection'},
+  brand_identity_options:{contextRef:'identity_kit_context'},
+  brand_identity_checks:{optionsRef:'brand_identity_options'},
+  brand_identity_kit:{contextRef:'identity_kit_context',optionsRef:'brand_identity_options',checksRef:'brand_identity_checks'},
+  brand_identity_kit_review:{kitRef:'brand_identity_kit',checksRef:'brand_identity_checks'},
+  brand_approval_context:{previousBaselineRef:'brand_baseline',kitRef:'brand_identity_kit',reviewRef:'brand_identity_kit_review'},
+  guidelines_context:{brandBaselineRef:'brand_baseline'}, brand_guidelines_draft:{contextRef:'guidelines_context'},brand_guidelines_review:{draftRef:'brand_guidelines_draft'},
+  packaging_context:{brandBaselineRef:'brand_baseline'},packaging_design_brief:{contextRef:'packaging_context'},packaging_brief_review:{briefRef:'packaging_design_brief'},
+  brand_rollout_context:{brandBaselineRef:'brand_baseline'},brand_rollout_plan:{contextRef:'brand_rollout_context'},brand_measurement_plan:{contextRef:'brand_rollout_context'},brand_rollout_review:{rolloutRef:'brand_rollout_plan',measurementRef:'brand_measurement_plan'},
+  brand_baseline:{strategyRef:'brand_strategy',identityRef:'brand_identity_system',voiceRef:'brand_voice_system'},
+  brand_foundation_package:{strategyRef:'brand_strategy',identityRef:'brand_identity_system',voiceRef:'brand_voice_system',evidenceRefs:'brand_evidence_ledger',reviewRef:'brand_foundation_review'},
+  web_design_package:{conceptRef:'concept_candidate',pageMapRef:'page_section_map',desktopRef:'desktop_web_design',mobileRef:'mobile_web_design',reviewRef:'web_design_review'},
+  saas_design_package:{handoffRef:'creative_design_handoff',baselineRef:'design_baseline',apiContractRefs:'be_contract',stateMatrixRef:'saas_state_permission_matrix',reviewRef:'saas_design_review'},
+  design_baseline:{tokensRef:'design_system_inventory',componentsRef:'design_system_change_proposal',patternsRef:'design_system_validation',migrationRef:'design_system_review'},
+  campaign_asset_package:{conceptRef:'campaign_concept'},
+  campaign_final_package:{brandBaselineRef:'brand_baseline',conceptRef:'campaign_concept',assetPackageRef:'campaign_asset_package',reviewRef:'campaign_review'},
+  minor_ui_candidate:{contextRef:'ui_change_context'},
+  minor_ui_evaluation:{candidateRef:'minor_ui_candidate',contextRef:'ui_change_context'},
+  minor_ui_design_package:{candidateRef:'minor_ui_candidate',evaluationRef:'minor_ui_evaluation'},
+  wireframe_a:{researchRef:'product_design_research'},
+  wireframe_b:{researchRef:'product_design_research'},
+  product_design_direction:{researchRef:'product_design_research'},
+  pinned_ui_design_context:{productDirectionRef:'product_design_direction'},
+  ui_candidate_set:{reviewRef:'ui_candidate_shortlist'},
+  ui_design_selection:{candidateSetRef:'ui_candidate_set'},
+};
+
+function linkKindsFor(run, artifactKind) {
+  const linkKinds = { ...upstreamLinkKinds[artifactKind] };
+  if (artifactKind === 'brand_baseline' && run.graph.id === 'brand-asset-adoption') {
+    Object.assign(linkKinds, { previousBaselineRef: 'brand_baseline', kitRef: 'brand_identity_kit', reviewRef: 'brand_identity_kit_review' });
+  }
+  if (/^ui_candidate_[ab]\d$/.test(artifactKind)) linkKinds.directionRef = 'pinned_ui_design_context';
+  if (/^frozen_ui_candidate_[ab]\d$/.test(artifactKind)) linkKinds.candidateRef = `ui_candidate_${artifactKind.slice('frozen_ui_candidate_'.length)}`;
+  if (/^ui_candidate_review_[ab]\d$/.test(artifactKind)) {
+    linkKinds.candidateRefs = `frozen_ui_candidate_${artifactKind.slice('ui_candidate_review_'.length)}`;
+    linkKinds.directionRef = 'pinned_ui_design_context';
+  }
+  return linkKinds;
 }
 
 async function insideRoot(root, relative) {
@@ -199,7 +321,9 @@ export function createCreativeHostApi({engine,artifactRootForRun,hasImageProvide
     const local=exactRecord(run,ref);
     if(local) {
       if(local.item.kind!==kind) throw new Error(`Reference ${refId(ref)} is ${local.item.kind}, expected ${kind}`);
-      return local.payload;
+      const current=candidatePayload(run,{id:refId(ref),version:ref.version,kind});
+      if(!current) throw new Error(`Reference ${refId(ref)}@${ref.version} is not the current ${kind}`);
+      return current;
     }
     return (await externalRecord(ref,kind,{run,input:run.input,...context})).payload;
   }
@@ -434,60 +558,12 @@ export function createCreativeHostApi({engine,artifactRootForRun,hasImageProvide
           const {realCandidate}=await insideRoot(await rootFor(run),asset.path);
           if(digest(await readFile(realCandidate))!==asset.digest) throw new Error('Identity kit asset bytes differ from pinned digest');
         }
-        const linkKinds={
-          brand_architecture_map:{contextRef:'brand_context_snapshot'},
-          brand_strategy:{evidenceRef:'brand_evidence_ledger'},
-          brand_territories:{strategyRef:'brand_strategy'},
-          brand_identity_system:{strategyRef:'brand_strategy',territoryRef:'brand_territories'},
-          brand_voice_system:{strategyRef:'brand_strategy'},
-          brand_foundation_review:{strategyRef:'brand_strategy',identityRef:'brand_identity_system',voiceRef:'brand_voice_system'},
-          brand_name_candidates:{architectureRef:'brand_architecture_map'},
-          brand_name_screening:{candidateRef:'brand_name_candidates'},
-          brand_naming_review:{candidateRef:'brand_name_candidates',screeningRef:'brand_name_screening'},
-          logo_design_brief:{brandBaselineRef:'brand_baseline'},
-          logo_concept_plan:{briefRef:'logo_design_brief'},
-          logo_candidate_set:{briefRef:'logo_design_brief'},
-          logo_file_audit:{candidateSetRef:'logo_candidate_set'},
-          logo_concept_review:{candidateSetRef:'logo_candidate_set',fileAuditRef:'logo_file_audit'},
-          identity_kit_context:{brandBaselineRef:'brand_baseline',candidateSetRef:'logo_candidate_set',selectionRef:'logo_concept_selection'},
-          brand_identity_options:{contextRef:'identity_kit_context'},
-          brand_identity_checks:{optionsRef:'brand_identity_options'},
-          brand_identity_kit:{contextRef:'identity_kit_context',optionsRef:'brand_identity_options',checksRef:'brand_identity_checks'},
-          brand_identity_kit_review:{kitRef:'brand_identity_kit',checksRef:'brand_identity_checks'},
-          brand_approval_context:{previousBaselineRef:'brand_baseline',kitRef:'brand_identity_kit',reviewRef:'brand_identity_kit_review'},
-          guidelines_context:{brandBaselineRef:'brand_baseline'}, brand_guidelines_draft:{contextRef:'guidelines_context'},brand_guidelines_review:{draftRef:'brand_guidelines_draft'},
-          packaging_context:{brandBaselineRef:'brand_baseline'},packaging_design_brief:{contextRef:'packaging_context'},packaging_brief_review:{briefRef:'packaging_design_brief'},
-          brand_rollout_context:{brandBaselineRef:'brand_baseline'},brand_rollout_plan:{contextRef:'brand_rollout_context'},brand_measurement_plan:{contextRef:'brand_rollout_context'},brand_rollout_review:{rolloutRef:'brand_rollout_plan',measurementRef:'brand_measurement_plan'},
-          brand_baseline:{strategyRef:'brand_strategy',identityRef:'brand_identity_system',voiceRef:'brand_voice_system'},
-          brand_foundation_package:{strategyRef:'brand_strategy',identityRef:'brand_identity_system',voiceRef:'brand_voice_system',evidenceRefs:'brand_evidence_ledger',reviewRef:'brand_foundation_review'},
-          web_design_package:{conceptRef:'concept_candidate',pageMapRef:'page_section_map',desktopRef:'desktop_web_design',mobileRef:'mobile_web_design',reviewRef:'web_design_review'},
-          saas_design_package:{handoffRef:'creative_design_handoff',baselineRef:'design_baseline',apiContractRefs:'be_contract',stateMatrixRef:'saas_state_permission_matrix',reviewRef:'saas_design_review'},
-          design_baseline:{tokensRef:'design_system_inventory',componentsRef:'design_system_change_proposal',patternsRef:'design_system_validation',migrationRef:'design_system_review'},
-          campaign_asset_package:{conceptRef:'campaign_concept'},
-          campaign_final_package:{brandBaselineRef:'brand_baseline',conceptRef:'campaign_concept',assetPackageRef:'campaign_asset_package',reviewRef:'campaign_review'},
-          minor_ui_candidate:{contextRef:'ui_change_context'},
-          minor_ui_evaluation:{candidateRef:'minor_ui_candidate',contextRef:'ui_change_context'},
-          minor_ui_design_package:{candidateRef:'minor_ui_candidate',evaluationRef:'minor_ui_evaluation'},
-          wireframe_a:{researchRef:'product_design_research'},
-          wireframe_b:{researchRef:'product_design_research'},
-          product_design_direction:{researchRef:'product_design_research'},
-          pinned_ui_design_context:{productDirectionRef:'product_design_direction'},
-          ui_candidate_set:{reviewRef:'ui_candidate_shortlist'},
-          ui_design_selection:{candidateSetRef:'ui_candidate_set'},
-        }[artifact.kind]??{};
         if(artifact.kind==='brand_baseline'&&run.graph.id==='brand-asset-adoption') {
-          linkKinds.previousBaselineRef='brand_baseline'; linkKinds.kitRef='brand_identity_kit'; linkKinds.reviewRef='brand_identity_kit_review';
           const previous=run.input.brand_baseline;
           if(!sameRef(payload.previousBaselineRef,run.input.brandBaselineRef)||!sameRef(payload.kitRef,run.input.brandKitRef)||!sameRef(payload.reviewRef,run.input.brandKitReviewRef)||!sameRef(payload.strategyRef,previous.strategyRef)||!sameRef(payload.identityRef,previous.identityRef)||!sameRef(payload.voiceRef,previous.voiceRef)) throw new Error('Adopted baseline must preserve strategy and pin the exact prior baseline, kit and review');
           await verifyBrandKitAssets(await externalRecord(run.input.brandKitRef,'brand_identity_kit',{run,input:run.input,actor}));
         }
-        if(/^ui_candidate_[ab]\d$/.test(artifact.kind)) linkKinds.directionRef='pinned_ui_design_context';
-        if(/^frozen_ui_candidate_[ab]\d$/.test(artifact.kind)) linkKinds.candidateRef=`ui_candidate_${artifact.kind.slice('frozen_ui_candidate_'.length)}`;
-        if(/^ui_candidate_review_[ab]\d$/.test(artifact.kind)) {
-          const suffix=artifact.kind.slice('ui_candidate_review_'.length);
-          linkKinds.candidateRefs=`frozen_ui_candidate_${suffix}`;
-          linkKinds.directionRef='pinned_ui_design_context';
-        }
+        const linkKinds=linkKindsFor(run,artifact.kind);
         for(const [field,kind] of Object.entries(linkKinds)) {
           const value=payload[field];
           for(const ref of Array.isArray(value)?value:[value]) await verifyRef(run,ref,kind,{actor});
@@ -507,22 +583,7 @@ export function createCreativeHostApi({engine,artifactRootForRun,hasImageProvide
         await validateArtifact(run,artifact,payload,actor);
       }
       if (automatedVisual(run.graph) && nodeId === designPublication.nodeId) {
-        const request = enrichedPayloads[designPublication.kind];
-        if (pinnedVisual(run.graph) && stableJson(request.contract_pins) !== stableJson(run.input.contract_pins)) {
-          throw new Error('Design publication contract_pins must match the run input exactly');
-        }
-        const lineage = createArtifactLineage(run);
-        const manifest = lineage.current({ id: request.manifest.id, version: request.manifest.revisionId },
-          designPublication.candidateNodeId, designPublication.candidateKind, 'Publication must cite the current visual manifest');
-        const audit = lineage.current({ id: request.audit.id, version: request.audit.revisionId },
-          designPublication.auditNodeId, designPublication.auditKind, 'Publication must cite the current visual audit');
-        const gate = run.nodeStates[designPublication.gateNodeId];
-        const approval = gate.attempts.at(-1);
-        const audited = approval?.evidence?.findLast(item => item.kind === 'approved_visual_audit');
-        if (request.runId !== run.id || gate.outcome !== 'approve' || request.decisionId !== approval?.decisionId ||
-            !sameRef(audit.manifestRef, manifest) || audit.manifestDigest !== digest(stableJson(manifest)) ||
-            !sameRef(audited?.subjectRefs?.[0], audit) ||
-            audited.digest !== digest(stableJson(audit))) throw new Error('Publication must bind the current G3 approval and approved audit');
+        checkDesignPublication(run, enrichedPayloads[designPublication.kind]);
       }
       if(run.graph.id==='g3-visual-contract') {
         if(automatedVisual(run.graph)&&nodeId==='prepare-visual-manifest'&&typeof payloads.visual_manifest.behaviorChanged!=='boolean') {
@@ -751,6 +812,7 @@ export function createCreativeHostApi({engine,artifactRootForRun,hasImageProvide
       if (run.graph.id === 'ui-prototype-experiment' && ['candidateSetRef','uiCandidateSetRef'].includes(key) && !value.kind) {
         value = { ...value, kind: 'ui_candidate_set' };
       }
+      if (isOpaquePin(run, value, key, pathName)) return;
       if(/Refs?$/.test(key)&&isRef(value)) { currentRefs.set(`${value.kind??''}:${refId(value)}@${value.version}:${value.digest??''}`,{ref:value,path:pathName}); return; }
       for(const [childKey,child] of Object.entries(value)) collectRefs(child,childKey,pathName?`${pathName}.${childKey}`:childKey);
     };
@@ -786,6 +848,23 @@ export function createCreativeHostApi({engine,artifactRootForRun,hasImageProvide
           if (publication) {
             try { checkPublicationDecision(run, kind, payload, decisions, publication); }
             catch (error) { addIssue('publication-decision-invalid', `nodeStates.${node.id}.output.${kind}`, error.message, 'Restore the publication for the exact current decision.'); }
+          }
+          for (const [field, linkKind] of Object.entries(linkKindsFor(run, kind))) {
+            for (const ref of [payload[field]].flat()) {
+              if (!isRef(ref)) continue;
+              const at = `nodeStates.${node.id}.output.${kind}.${field}`;
+              if (lineage.exactRecord(ref)) {
+                if (!candidatePayload(run, { id: refId(ref), version: ref.version, kind: linkKind })) {
+                  addIssue('local-reference-stale', at, `${refId(ref)}@${ref.version} is not the current ${linkKind}.`, 'Rerun the producer against the current upstream artifact.');
+                }
+              } else if (ref.kind ? ref.kind !== linkKind : sameRef(ref, run.input.creative_brief)) {
+                addIssue('link-kind-mismatch', at, `${refId(ref)}@${ref.version} is not a ${linkKind}.`, 'Pin the required artifact kind and rerun the producer.');
+              }
+            }
+          }
+          if (automatedVisual(run.graph) && kind === designPublication.kind) {
+            try { checkDesignPublication(run, payload, decisions); }
+            catch (error) { addIssue('design-publication-invalid', `nodeStates.${node.id}.output.${kind}`, error.message, 'Restore the publication bound to the current approval.'); }
           }
           // A publication's decision reference is resolved above against the decision ledger.
           const refFields = publication ? { ...payload } : payload;
@@ -854,6 +933,13 @@ export function createCreativeHostApi({engine,artifactRootForRun,hasImageProvide
         const decision=decisions.find(item=>item.id===attempt.decisionId&&item.runId===run.id&&item.nodeId===node.id&&item.status==='decided'&&item.outcome===state.outcome);
         if(!decision) { addIssue('decision-record-mismatch',`nodeStates.${node.id}.outcome`,'Current route has no matching persisted decision record.','Restore the current decision record or reapply the decision through the trusted wrapper.'); continue; }
         try {
+          if (state.outcome !== 'human') {
+            if (node.id === 'g3') {
+              checkG3Authority(run, decision.actor, state.outcome);
+              if (decision.actor?.kind === 'agent') checkAuditCitation(run, decision.evidence);
+            }
+            if (node.id === 'adopt-brand-assets') checkAdoptionAuthority(decision.actor);
+          }
           lineage.decision(node.id,state.outcome);
           const currentEvidence=await requireDecisionEvidence(run,node.id,state.outcome,decisions,decision.artifacts);
           if(stableJson(currentEvidence)!==stableJson(decision.evidence??[])) throw new Error('Persisted decision evidence no longer matches current trusted evidence');
@@ -885,6 +971,7 @@ export function createCreativeHostApi({engine,artifactRootForRun,hasImageProvide
   return Object.freeze({
     validateRun,
     async startRun(args) {
+      if (args.packVersion && args.packVersion !== packVersion) throw new Error('Select the Creative host adapter for the requested pack version');
       const actor=await trustedActor(args.actor,{operation:'startRun',packId:args.packId,graphId:args.graphId});
       const graph=getGraph(args.packId,args.graphId,args.graphVersion);
       if(!graph) throw new Error(`Unknown creative graph: ${args.graphId}`);
@@ -924,27 +1011,10 @@ export function createCreativeHostApi({engine,artifactRootForRun,hasImageProvide
         }
         automationMode(run.mode,await visualProject(run.input,run.graph));
       }
-      if(nodeId==='g3'&&!(actor.kind==='human'&&actor.roles.includes('human-owner'))) {
-        const manifest=latestPayload(run,'prepare-visual-manifest','visual_manifest');
-        const audit=latestPayload(run,'design-audit','visual_audit');
-        const auditState=run.nodeStates['design-audit'];
-        const currentAudit=auditState?.status==='completed'&&
-          auditState.attempts?.at(-1)?.output?.creativeArtifacts?.visual_audit===audit;
-        const assisted=['assisted','autonomous'].includes(run.mode);
-        if(!automatedVisual(run.graph)||!assisted||actor.kind!=='agent'||
-          !actor.roles.includes('design-director')||
-          (outcome!=='approve'||!canAgentApproveVisual(manifest,audit)||!currentAudit)) {
-          throw new Error('G3 requires an authenticated human owner for this manifest');
-        }
-      }
-      if(nodeId==='adopt-brand-assets'&&(actor.kind!=='human'||!actor.roles.includes('human-owner'))) throw new Error('Formal brand asset adoption requires an authenticated human owner');
+      if(nodeId==='g3') checkG3Authority(run,actor,outcome);
+      if(nodeId==='adopt-brand-assets') checkAdoptionAuthority(actor);
       const evidence=await requireDecisionEvidence(run,nodeId,outcome,undefined,rest.artifacts);
-      if(nodeId==='g3'&&actor.kind==='agent') {
-        const audit=latestPayload(run,'design-audit','visual_audit');
-        if(!evidence.some(item=>item.kind!=='approved_visual_audit'&&item.subjectRefs?.some(ref=>sameRef(ref,audit)))) {
-          throw new Error('Agent G3 approval requires evidence citing the current visual audit');
-        }
-      }
+      if(nodeId==='g3'&&actor.kind==='agent') checkAuditCitation(run,evidence);
       const expectedRunDigest=snapshotDigest(run);
       return engine.decideNode({runId,nodeId,actor,outcome,...rest,evidence,expectedRunDigest});
     },
@@ -954,7 +1024,7 @@ export function createCreativeHostApi({engine,artifactRootForRun,hasImageProvide
       const node=run.graph.nodes.find(n=>n.id===nodeId); if(!node||node.type!=='decision') throw new Error('Creative decision node not found');
       if(run.status!=='paused'||run.pendingHuman?.kind!=='decision'||run.pendingHuman.nodeId!==nodeId) throw new Error('Creative decision is not waiting for a human');
       if(actor.kind!=='human'||!actor.roles.includes('human-owner')) throw new Error('Human owner decision required');
-      if(nodeId==='adopt-brand-assets'&&(actor.kind!=='human'||!actor.roles.includes('human-owner'))) throw new Error('Formal brand asset adoption requires an authenticated human owner');
+      if(nodeId==='adopt-brand-assets') checkAdoptionAuthority(actor);
       const decisions=await engine.listDecisions({runId});
       const evidence=await requireDecisionEvidence(run,nodeId,outcome,decisions,rest.artifacts);
       const expectedRunDigest=snapshotDigest(run);

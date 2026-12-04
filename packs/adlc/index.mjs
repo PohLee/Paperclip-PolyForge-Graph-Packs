@@ -75,7 +75,7 @@ const roles = Object.fromEntries(roleCatalog.map(spec => [spec.id, loadRole(spec
 // belongs to the engineering organization headed by cto-caio.
 const technicalCto = loadRole({ ...roleCatalog.find(role => role.id === 'cto-caio'),
   id: 'cto', name: 'CTO (technical approval)', reportsToRole: 'cto-caio' }, 'cto-caio');
-const packVersion = '0.3.27';
+const packVersion = '0.3.28';
 const graphs = [lifecycleGraphs[0], lifecycleGraphs[1], ...engineeringGraphs, ...lifecycleGraphs.slice(2), ...architectureDeliveryGraphs, ...designAssuranceGraphs, ...workflowCompositionGraphs, ...targetWorkflowGraphs, ...targetTechnicalGraphs];
 const operatingPolicies = readText(resolve(root, 'OPERATING_POLICIES.md'));
 const evidenceContracts = readText(resolve(root, 'docs/EVIDENCE_CONTRACTS.md'));
@@ -225,7 +225,7 @@ export const pack = {
 };
 
 // The release digest identifies the deterministic pack payload, excluding its own digest.
-pack.release = { digest: `sha256:${digest(JSON.stringify(pack))}`, builtAt: '2026-12-02T00:00:00.000Z', status: 'candidate' };
+pack.release = { digest: `sha256:${digest(JSON.stringify(pack))}`, builtAt: '2026-12-04T00:00:00.000Z', status: 'candidate' };
 
 export default pack;
 export {
