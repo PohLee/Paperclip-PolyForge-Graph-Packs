@@ -375,8 +375,16 @@ test('readiness rework reruns classification before any implementation plan is a
     'implementation-gate': 'accept'
   }, 'completed');
   assert.equal(run.nodeStates['implementation-readiness'].attempts.length, 2);
-  assert.equal(run.nodeStates['implementation-plan'].attempts.length, 1);
-  assert.equal(run.nodeStates['backend'].attempts.length, 1);
+  for (const nodeId of ['implementation-plan', 'backend']) {
+    const attempts = run.nodeStates[nodeId].attempts;
+    assert.equal(attempts.length, 2, nodeId);
+    const [abandoned, submitted] = attempts;
+    assert.equal(abandoned.status, 'abandoned_before_submission', nodeId);
+    assert.equal(abandoned.actor, null, nodeId);
+    assert.equal(abandoned.output, undefined, nodeId);
+    assert.equal(submitted.actor.kind, 'agent', nodeId);
+    assert.ok(submitted.output, nodeId);
+  }
 });
 
 test('method skills and provenance are included in the runtime pack', () => {
