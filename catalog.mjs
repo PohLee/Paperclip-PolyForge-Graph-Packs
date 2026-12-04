@@ -39,6 +39,7 @@ export const installedReleasePaths = Object.freeze([
   ['adlc', '0.3.26'],
   ['adlc', '0.3.27'],
   ['adlc', '0.3.28'],
+  ['adlc', '0.3.29'],
   ['marketing', '0.0.1'],
   ['marketing', '0.0.3'],
   ['marketing', '0.0.4'],
