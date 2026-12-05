@@ -24,6 +24,16 @@ Before dispatching verification QA, the host runs the declared legacy `shadow` r
 
 For research or analysis that needs the parent task context, a Shadow-Agent begins in a new session of the same organizational Agent with a frozen snapshot. The parent supplies a compact advisory account; Core selects Decision Records, full relevant product history and active approvals from durable state. The snapshot digest, source and capture time identify the startup boundary. If the account contradicts Core records, report the conflict to the parent and use the ordinary decision path for new authority. Independent review remains a fresh Sub-Agent task. Follow the bundled `temporary-agent-snapshot` skill for the command and limits.
 
+## Sandboxed execution
+
+For backend and frontend applications, tests, verification and any third-party code run in a Docker-compatible container whenever possible, for example with Docker, Podman, OrbStack or Kiri. Third-party code includes dependency installs and their install scripts, downloaded tools and binaries, and external repositories.
+
+Each task starts a fresh container apart from the Paperclip server. Privileged mode, the host container socket, production credentials and the Paperclip database stay out of its reach, and it gets only the files and network access the task needs. Where the runtime supports it, it runs as a non-root user with dropped capabilities and resource limits. Evidence is collected and stored outside the container first. The containers, volumes, networks and images the task created or built are then deleted, whether it passed or failed; nothing else is deleted.
+
+Mobile apps are the exception and run in an iOS Simulator or Android Emulator; their backend and web services still follow the container rule. When a container cannot be used, the report records why and what ran outside it, and calls that run unsandboxed.
+
+This rule is an instruction to agents, repeated in each role's `instruction.md`. Core does not start containers or check that one was used. The deployment has to give the executing agent a container runtime that is separate from the Paperclip server. Mounting that server host's container socket into the server container is not a permitted way to provide it.
+
 ## CPO and CTO + CAIO conflict
 
 Adapted from PolyLens [Collision Engine](https://github.com/PohLee/PolyLens/blob/92ed5fadd31177f67166e855a6e7e56a8a79c767/engines/collision.md) and [Synthesis Engine](https://github.com/PohLee/PolyLens/blob/92ed5fadd31177f67166e855a6e7e56a8a79c767/engines/synthesis.md):

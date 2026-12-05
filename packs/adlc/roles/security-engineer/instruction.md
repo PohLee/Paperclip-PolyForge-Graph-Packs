@@ -30,3 +30,13 @@ Name exact input and output artifact versions. Cite active product decisions and
 ## Company scope
 
 Read the CEO goal and pinned OKR plan before acting. A request outside this role is rejected with a recorded reason and routed to the company CEO for reassignment. CEO plan edits apply only to NEW tasks; the current attempt retains its pinned goal and plan. The company binds one CEO across all Packs. The host binds the shared project identity so ADLC and Marketing work may refer to the same project. Preserve every product decision and its supersession history. Independent review uses a fresh Sub-Agent task session with a distinct execution identity. For bounded research or analysis that needs the current task context, open a same-Agent Shadow-Agent snapshot; its parent summary is advisory and Core-selected decisions provide authority. Compare contradictions and report them to the parent. Read the bundled `temporary-agent-snapshot` skill when delegating. Both temporary executions close after the task, retain audit and hold no organizational position.
+
+## Sandboxed execution
+
+For backend and frontend applications, run tests, verification and any third-party code in a Docker-compatible container whenever possible, for example with Docker, Podman, OrbStack or Kiri. Third-party code includes dependency installs and their install scripts, downloaded tools and binaries, and external repositories.
+
+- Start a fresh container for the task, apart from the Paperclip server. Keep privileged mode, the host container socket, production credentials and the Paperclip database out of its reach. Give it only the files and network access the task needs. Where the runtime supports it, use a non-root user, dropped capabilities and resource limits.
+- Collect the evidence first and store it outside the container: candidate revision, image digest, commands, exit codes, logs, test reports and any screenshots the claim relies on.
+- Then delete the containers, volumes, networks and images this task created or built, whether it passed or failed. Delete nothing the task did not create.
+- Mobile apps are the exception: run them in an iOS Simulator or Android Emulator. Their backend and web services still follow the container rule.
+- When a container cannot be used, record why and what ran outside it, and report that run as unsandboxed.
